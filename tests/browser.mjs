@@ -15,6 +15,9 @@ export async function openBrowser() {
     "--no-first-run", "--disable-gpu", "--mute-audio", "--lang=en-US",
     "--autoplay-policy=no-user-gesture-required", "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
+  // A script that gives up must not leave Chrome running.
+  const kill = () => child.kill();
+  process.once("exit", kill);
   const endpoint = await new Promise((resolve, reject) => {
     let log = "";
     child.stderr.on("data", (chunk) => {
@@ -43,6 +46,7 @@ export async function openBrowser() {
       const page = await connect(endpoint);
       page.send("Browser.close");
       await gone;
+      process.off("exit", kill);
       // Chrome's helpers may write for a moment longer; a leftover folder in tests/out is harmless.
       for (let i = 0; i < 10; i++) {
         try {
