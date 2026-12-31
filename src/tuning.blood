@@ -1,0 +1,38 @@
+/// Every gameplay number lives here. Times are ticks (60 per second) and speeds are
+/// sub-units per tick (`UNIT` sub-units make one tile).
+namespace dripula.tuning
+
+pub const UNIT: u32 = 256
+
+// Vampire
+pub const VAMPIRE_SPEED: u32 = 32
+
+// Hunger, 0 to HUNGER_MAX
+pub const HUNGER_MAX: u32 = 1000
+pub const HUNGER_START: u32 = 250
+pub const HUNGER_RISE: u32 = 1
+pub const HUNGER_PER_DROP: u32 = 10
+
+// Scent, 0 to SCENT_MAX per tile
+pub const SCENT_MAX: u32 = 255
+pub const SCENT_BASE: u32 = 28
+pub const SCENT_FROM_HUNGER: u32 = 130
+pub const SCENT_DECAY_PERIOD: u32 = 6
+/// The Sniffer eats half of the scent it steps on, and at least this much.
+pub const SNIFF_MIN: u32 = 16
+
+// Ghosts
+pub const GHOST_SPEED: u32 = 26
+/// The Sniffer gives up on a patrol post after this many tiles.
+pub const PATROL_PATIENCE: u32 = 40
+/// Two walkers closer than this (in sub-units, both axes added) touch.
+pub const TOUCH_DISTANCE: u32 = 160
+
+// Pauses
+pub const READY_TICKS: u32 = 90
+pub const CAUGHT_TICKS: u32 = 75
+pub const CLEARED_TICKS: u32 = 120
+
+// Mazes
+/// Fewest steps between the vampire's start and the crypt door.
+pub const SAFE_START_STEPS: u32 = 10

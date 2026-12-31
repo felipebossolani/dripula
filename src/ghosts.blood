@@ -1,0 +1,80 @@
+/// How ghosts choose where to go. A ghost decides at the center of a tile and never turns back
+/// on its own.
+namespace dripula
+
+/// One post per corner of the castle; the Sniffer walks between them when there is no scent.
+const PATROL_POSTS: [u32; 4] = [22, 544, 40, 526]
+
+pub fn new_sniffer() -> Ghost {
+    let body = new_walker(CRYPT_EXIT, LEFT)
+    body.moving = 1
+    Ghost { body, tracking: 0, post: 0, patience: tuning.PATROL_PATIENCE }
+}
+
+/// Squared straight-line distance in tiles.
+pub fn tile_distance(a: u32, b: u32) -> u32 {
+    let dx = difference(a % COLS, b % COLS)
+    let dy = difference(a / COLS, b / COLS)
+    dx * dx + dy * dy
+}
+
+/// The exit closest to `target`. Ties go to the first direction in the fixed order.
+pub fn Game.toward(g: Game, body: Walker, target: u32) -> u32 {
+    let best = opposite(body.dir)
+    let best_distance = std.u32.MAX
+    for dir in 0..4u32 {
+        let next = neighbor(body.tile, dir)
+        if dir != opposite(body.dir) && g.is_floor(next) {
+            let d = tile_distance(next, target)
+            if d < best_distance {
+                best = dir
+                best_distance = d
+            }
+        }
+    }
+    best
+}
+
+/// The exit with the strongest scent, or `.None` when nothing around smells.
+pub fn Game.strongest_scent(g: Game, body: Walker) -> Option<u32> {
+    let best: Option<u32> = .None
+    let strongest: u8 = 0
+    for dir in 0..4u32 {
+        let next = neighbor(body.tile, dir)
+        if dir != opposite(body.dir) && g.is_floor(next) && g.scent[next] > strongest {
+            best = .Some(dir)
+            strongest = g.scent[next]
+        }
+    }
+    best
+}
+
+/// Eats part of the scent on a tile. It always shrinks, so no trail can hold the Sniffer forever.
+pub fn sniff(scent: u8) -> u8 {
+    let now = scent.to_u32()
+    (now - std.num.min(now, std.num.max(now / 2, tuning.SNIFF_MIN))).to_u8()
+}
+
+pub fn Game.move_sniffer(mut g: Game) {
+    if !g.sniffer.body.advance(tuning.GHOST_SPEED) { return }
+    let tile = g.sniffer.body.tile
+    g.scent[tile] = sniff(g.scent[tile])
+    if g.strongest_scent(g.sniffer.body) is .Some(dir) {
+        g.sniffer.tracking = 1
+        g.sniffer.body.dir = dir
+        return
+    }
+    g.sniffer.tracking = 0
+    g.patrol()
+}
+
+pub fn Game.patrol(mut g: Game) {
+    let near = tile_distance(g.sniffer.body.tile, PATROL_POSTS[g.sniffer.post]) <= 4
+    if near || g.sniffer.patience == 0 {
+        g.sniffer.post = (g.sniffer.post + 1) % 4
+        g.sniffer.patience = tuning.PATROL_PATIENCE
+    } else {
+        g.sniffer.patience -= 1
+    }
+    g.sniffer.body.dir = g.toward(g.sniffer.body, PATROL_POSTS[g.sniffer.post])
+}

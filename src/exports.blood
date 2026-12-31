@@ -1,0 +1,46 @@
+/// The WebAssembly surface. Only codes and numbers cross it, never text.
+///
+/// The page owns the memory: it allocates `dripula_state_size()` bytes and passes the pointer to
+/// every call, so two games (a live one and a replay) can run side by side.
+namespace dripula
+
+pub const VIEW_FIELDS: u32 = 16
+
+@export("dripula_state_size")
+pub fn state_size() -> u32 { std.mem.size_of<Game>().to_u32() }
+
+@export("dripula_start")
+pub fn start(mut g: Game, night: u32) { g = new_game(night) }
+
+@export("dripula_step")
+pub fn step(mut g: Game, input: u32) { g.step(input) }
+
+/// Fills `out` with the numbers the page draws. `web/js/engine.js` names the same slots.
+@export("dripula_view")
+pub fn view_state(g: Game, mut out: [u32]) {
+    out[0] = g.tick
+    out[1] = g.phase
+    out[2] = g.timer
+    out[3] = g.night
+    out[4] = g.events
+    out[5] = g.hunger
+    out[6] = g.drops_left
+    out[7] = g.vampire.tile
+    out[8] = g.vampire.dir
+    out[9] = g.vampire.progress
+    out[10] = g.vampire.moving
+    out[11] = g.sniffer.body.tile
+    out[12] = g.sniffer.body.dir
+    out[13] = g.sniffer.body.progress
+    out[14] = g.sniffer.tracking
+    out[15] = g.sniffer.post
+}
+
+@export("dripula_tiles")
+pub fn view_tiles(g: Game, mut tiles: [u8], mut drops: [u8], mut scent: [u8]) {
+    for i in 0..TILES {
+        tiles[i] = g.maze.tiles[i]
+        drops[i] = g.maze.drops[i]
+        scent[i] = g.scent[i]
+    }
+}

@@ -1,0 +1,72 @@
+/// What makes a maze playable. The generator and the tests share this one definition.
+namespace dripula
+
+pub const MAZE_OK: u32 = 0
+pub const FAULT_ASYMMETRIC: u32 = 1
+pub const FAULT_WIDE_CORRIDOR: u32 = 2
+pub const FAULT_DEAD_END: u32 = 3
+pub const FAULT_UNREACHABLE: u32 = 4
+pub const FAULT_START: u32 = 5
+pub const FAULT_PASSAGES: u32 = 6
+
+pub const UNREACHED: u32 = 9999
+
+pub fn floor_exits(maze: Maze, tile: u32) -> u32 {
+    let exits: u32 = 0
+    for dir in 0..4u32 {
+        if maze.tiles[neighbor(tile, dir)] == FLOOR { exits += 1 }
+    }
+    exits
+}
+
+/// Steps from `from` to every tile. With `ghosts` set, the door and the crypt are open too.
+pub fn walk_distances(maze: Maze, from: u32, ghosts: bool) -> [u32; 567] {
+    let steps: [u32; 567] = [UNREACHED; 567]
+    let queue: [u32; 567] = [0; 567]
+    let head: u32 = 0
+    let tail: u32 = 1
+    queue[0] = from
+    steps[from] = 0
+    while head < tail {
+        let tile = queue[head]
+        head += 1
+        for dir in 0..4u32 {
+            let next = neighbor(tile, dir)
+            let open = maze.tiles[next] == FLOOR || (ghosts && maze.tiles[next] != WALL)
+            if open && steps[next] == UNREACHED {
+                steps[next] = steps[tile] + 1
+                queue[tail] = next
+                tail += 1
+            }
+        }
+    }
+    steps
+}
+
+/// The first rule a maze breaks, or `MAZE_OK`.
+pub fn maze_fault(maze: Maze) -> u32 {
+    let passages: u32 = 0
+    for y in 0..ROWS {
+        if maze.tiles[tile_at(0, y)] == FLOOR { passages += 1 }
+        for x in 0..COLS {
+            let tile = tile_at(x, y)
+            if maze.tiles[tile] != maze.tiles[tile_at(COLS - 1 - x, y)] { return FAULT_ASYMMETRIC }
+            if maze.tiles[tile] == FLOOR {
+                if floor_exits(maze, tile) < 2 { return FAULT_DEAD_END }
+                let right = neighbor(tile, RIGHT)
+                let down = neighbor(tile, DOWN)
+                let wide = maze.tiles[right] == FLOOR && maze.tiles[down] == FLOOR
+                if wide && maze.tiles[neighbor(right, DOWN)] == FLOOR { return FAULT_WIDE_CORRIDOR }
+            }
+        }
+    }
+    if passages < 1 || passages > 2 { return FAULT_PASSAGES }
+    if maze.tiles[VAMPIRE_START] != FLOOR || maze.tiles[CRYPT_EXIT] != FLOOR { return FAULT_START }
+    let steps = walk_distances(maze, VAMPIRE_START, false)
+    for i in 0..TILES {
+        if maze.tiles[i] == FLOOR && steps[i] == UNREACHED { return FAULT_UNREACHABLE }
+        if maze.drops[i] != NO_DROP && maze.tiles[i] != FLOOR { return FAULT_UNREACHABLE }
+    }
+    if steps[CRYPT_EXIT] < tuning.SAFE_START_STEPS { return FAULT_START }
+    MAZE_OK
+}

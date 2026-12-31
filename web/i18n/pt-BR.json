@@ -1,0 +1,19 @@
+{
+  "title.tagline": "Você está faminto. E cada passo deixa um rastro de sangue.",
+  "title.start": "Jogar",
+  "howto.move": "Setas ou WASD para andar, P para pausar.",
+  "howto.trail": "Seu rastro é isca. Passe duas vezes para reforçar.",
+  "howto.hunger": "Quanto mais fome, mais você sangra. Coma para não chamar atenção.",
+  "howto.sniffer": "O Farejador segue o cheiro mais forte. Mande ele para o lado errado.",
+  "hud.night": "Noite",
+  "hud.hunger": "Fome",
+  "hud.drops": "Gotas",
+  "banner.ready": "Prepare-se",
+  "banner.caught": "Pegaram você!",
+  "banner.cleared": "Você sobreviveu à noite",
+  "pause.title": "Pausado",
+  "pause.resume": "Continuar",
+  "pause.quit": "Voltar ao início",
+  "a11y.board": "Labirinto do castelo visto de cima",
+  "error.load": "Os portões do castelo emperraram. Recarregue a página para tentar de novo."
+}

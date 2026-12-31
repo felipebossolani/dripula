@@ -1,0 +1,19 @@
+{
+  "title.tagline": "Te mueres de hambre. Y cada paso deja un rastro de sangre.",
+  "title.start": "Jugar",
+  "howto.move": "Flechas o WASD para moverte, P para pausar.",
+  "howto.trail": "Tu rastro es un cebo. Pasa dos veces para reforzarlo.",
+  "howto.hunger": "Cuanta más hambre, más sangras. Come para pasar desapercibido.",
+  "howto.sniffer": "El Rastreador sigue el olor más fuerte. Mándalo por el camino equivocado.",
+  "hud.night": "Noche",
+  "hud.hunger": "Hambre",
+  "hud.drops": "Gotas",
+  "banner.ready": "¡Prepárate!",
+  "banner.caught": "¡Te atraparon!",
+  "banner.cleared": "Sobreviviste a la noche",
+  "pause.title": "En pausa",
+  "pause.resume": "Seguir",
+  "pause.quit": "Volver al inicio",
+  "a11y.board": "Laberinto del castillo visto desde arriba",
+  "error.load": "Las puertas del castillo se atascaron. Recarga la página para intentarlo otra vez."
+}

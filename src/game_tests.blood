@@ -1,0 +1,173 @@
+namespace dripula
+
+priv fn playing() -> Game {
+    let g = new_game(1)
+    g.phase = PHASE_PLAYING
+    g
+}
+
+/// A repeatable stream of inputs that changes direction every few ticks.
+priv fn scripted_input(seed: u32, tick: u32) -> u32 {
+    if tick % 11 != 0 { return 0 }
+    ((tick / 11).wrapping_mul(2654435761).wrapping_add(seed.wrapping_mul(40503)) >> 13) % 5
+}
+
+priv fn same_tiles(a: [u8; 567], b: [u8; 567]) -> bool {
+    for i in 0..TILES {
+        if a[i] != b[i] { return false }
+    }
+    true
+}
+
+priv fn scent_total(g: Game) -> u32 {
+    let total: u32 = 0
+    for i in 0..TILES { total += g.scent[i].to_u32() }
+    total
+}
+
+test "the fixed maze follows every maze rule" {
+    assert maze_fault(fixed_maze()) == MAZE_OK
+}
+
+test "a wall in the wrong place is caught" {
+    let maze = fixed_maze()
+    maze.tiles[tile_at(1, 2)] = WALL
+    assert maze_fault(maze) != MAZE_OK
+    maze.tiles[tile_at(19, 2)] = WALL
+    assert maze_fault(maze) == FAULT_DEAD_END
+}
+
+test "same inputs give the same final state" (seed: u64) {
+    let a = new_game(1)
+    let b = new_game(1)
+    for tick in 0..6000u32 { a.step(scripted_input(seed.to_u32(), tick)) }
+    for tick in 0..6000u32 { b.step(scripted_input(seed.to_u32(), tick)) }
+    assert a.tick == b.tick && a.phase == b.phase && a.hunger == b.hunger
+    assert a.drops_left == b.drops_left
+    assert distance(a.vampire, b.vampire) == 0
+    assert distance(a.sniffer.body, b.sniffer.body) == 0
+    assert same_tiles(a.scent, b.scent)
+    assert same_tiles(a.maze.drops, b.maze.drops)
+}
+
+test "a turn asked for early happens at the next corner" {
+    let g = playing()
+    // From (10, 21) heading left; the first way up is at (9, 21).
+    g.step(LEFT + 1)
+    g.step(UP + 1)
+    for _ in 0..20u32 { g.step(0) }
+    assert g.vampire.dir == UP
+    assert g.vampire.tile % COLS == 9
+}
+
+test "hunger makes the vampire bleed more" {
+    let fed = playing()
+    let starving = playing()
+    fed.hunger = 0
+    starving.hunger = tuning.HUNGER_MAX
+    let tile = tile_at(9, 21)
+    fed.vampire.tile = tile
+    starving.vampire.tile = tile
+    fed.arrive()
+    starving.arrive()
+    assert starving.scent[tile] > fed.scent[tile]
+}
+
+test "eating lowers hunger and an empty castle ends the night" {
+    let g = playing()
+    g.hunger = 500
+    g.vampire.tile = tile_at(9, 21)
+    g.arrive()
+    assert g.hunger == 500 - tuning.HUNGER_PER_DROP
+    g.maze.drops = [NO_DROP; 567]
+    g.drops_left = 0
+    g.step(0)
+    assert g.phase == PHASE_CLEARED
+}
+
+test "crossing a tile again adds up but wiggling on it does not" {
+    let g = playing()
+    let tile = tile_at(9, 21)
+    g.vampire.tile = tile
+    g.arrive()
+    let once = g.scent[tile]
+    g.arrive()
+    assert g.scent[tile] == once
+    g.vampire.tile = tile_at(8, 21)
+    g.arrive()
+    g.vampire.tile = tile
+    g.arrive()
+    assert g.scent[tile] > once
+}
+
+test "scent fades to nothing" {
+    let g = playing()
+    g.scent[tile_at(1, 1)] = 255
+    for _ in 0..255u32 { g.fade_scent() }
+    assert scent_total(g) == 0
+}
+
+test "being caught keeps eaten drops and clears the trail" {
+    let g = playing()
+    g.maze.drops[tile_at(1, 1)] = NO_DROP
+    g.drops_left -= 1
+    let left = g.drops_left
+    g.scent[tile_at(1, 1)] = 200
+    g.vampire.tile = g.sniffer.body.tile
+    g.step(0)
+    assert g.phase == PHASE_CAUGHT
+    for _ in 0..tuning.CAUGHT_TICKS + 1 { g.step(0) }
+    assert g.phase == PHASE_READY
+    assert g.drops_left == left && scent_total(g) == 0
+    assert g.vampire.tile == VAMPIRE_START
+}
+
+test "the sniffer takes the strongest neighbor and eats part of it" {
+    let g = playing()
+    // At (5, 5) with a wall to nowhere: left, right, up and down are open.
+    g.sniffer.body.tile = tile_at(5, 5)
+    g.sniffer.body.dir = LEFT
+    g.scent[tile_at(5, 4)] = 90
+    g.scent[tile_at(4, 5)] = 120
+    assert (g.strongest_scent(g.sniffer.body) ?? 9) == LEFT
+    g.scent[tile_at(5, 4)] = 120
+    assert (g.strongest_scent(g.sniffer.body) ?? 9) == UP
+    assert sniff(120) == 60 && sniff(17) == 1 && sniff(3) == 0
+}
+
+/// With the vampire standing still, any trail at all runs out: the Sniffer goes back to patrol.
+test "the sniffer never follows a trail forever" (seed: u64) {
+    let g = playing()
+    let noise = seed.to_u32().wrapping_mul(7919).wrapping_add(12345)
+    for i in 0..TILES {
+        noise = noise.wrapping_mul(1664525).wrapping_add(1013904223)
+        if g.is_floor(i) { g.scent[i] = (noise >> 24).to_u8() }
+    }
+    // A tile smells for at most five visits (255, 127, 63, 31, 15), so following must run out.
+    let followed: u32 = 0
+    let quiet: u32 = 0
+    for _ in 0..400000u32 {
+        let tile = g.sniffer.body.tile
+        g.move_sniffer()
+        if g.sniffer.body.tile != tile {
+            if g.sniffer.tracking == 1 {
+                followed += 1
+                quiet = 0
+            } else {
+                quiet += 1
+            }
+        }
+    }
+    assert followed <= 5 * TILES
+    assert quiet > 1000
+}
+
+test "a patrolling sniffer visits every corner of the castle" {
+    let g = playing()
+    let seen: [bool; 4] = [false; 4]
+    for _ in 0..12000u32 {
+        g.move_sniffer()
+        seen[g.sniffer.post] = true
+    }
+    assert seen[0] && seen[1] && seen[2] && seen[3]
+}

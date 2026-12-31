@@ -24,6 +24,36 @@ sh install.sh --version 0.0.28
 export PATH="$HOME/.blood/bin:$PATH"
 ```
 
+## Run it
+
+```sh
+sh tools/build.sh        # builds web/game.wasm and reports its size
+node tools/serve.mjs     # http://localhost:8123
+```
+
+The build script runs:
+
+```sh
+blood build dripula --target wasm32-unknown-unknown --emit cdylib --release -o web/game.wasm
+```
+
+## Test it
+
+```sh
+sh tools/test.sh             # builds, then runs every suite
+node tools/playtest.mjs      # a bot plays in headless Chrome; screenshots in tests/out/
+```
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `src/` | The simulation in Blood. Integers only, fixed 60 Hz step |
+| `src/tuning.blood` | Every gameplay number |
+| `web/` | The page: input, drawing and copy in plain JavaScript |
+| `web/i18n/` | All copy, in English, Brazilian Portuguese and Spanish |
+| `docs/rules.md` | The rules and what the references taught |
+
 ## Credits
 
 Created by Felipe Bossolani:

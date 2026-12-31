@@ -1,0 +1,19 @@
+{
+  "title.tagline": "You are starving. Every step you take leaves a trail of blood.",
+  "title.start": "Play",
+  "howto.move": "Arrow keys or WASD to move, P to pause.",
+  "howto.trail": "Your trail is bait. Cross it twice to make it stronger.",
+  "howto.hunger": "The hungrier you get, the more you bleed. Eat to stay hidden.",
+  "howto.sniffer": "The Sniffer follows the strongest scent. Send it the wrong way.",
+  "hud.night": "Night",
+  "hud.hunger": "Hunger",
+  "hud.drops": "Drops",
+  "banner.ready": "Get ready",
+  "banner.caught": "Caught!",
+  "banner.cleared": "Night survived",
+  "pause.title": "Paused",
+  "pause.resume": "Resume",
+  "pause.quit": "Back to title",
+  "a11y.board": "Castle maze seen from above",
+  "error.load": "The castle gates are stuck. Reload the page to try again."
+}

@@ -1,0 +1,151 @@
+import { COLS, ROWS, TILE, UNIT } from "./engine.js";
+import { createSprites } from "./sprites.js";
+
+// The board is drawn at three screen pixels per art pixel and scaled down by CSS.
+const ART = 16;
+const ZOOM = 3;
+const SIZE = ART * ZOOM;
+
+const FLOOR = "#0a0c14";
+const STONE = "#1b2336";
+const STONE_LIGHT = "#33415f";
+const STONE_DARK = "#121829";
+const STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+export function createRenderer(canvas) {
+  canvas.width = COLS * SIZE;
+  canvas.height = ROWS * SIZE;
+  const ctx = canvas.getContext("2d");
+  const sprites = createSprites();
+  const walls = document.createElement("canvas");
+  walls.width = canvas.width;
+  walls.height = canvas.height;
+  let wallsKey = "";
+  const facing = {};
+
+  function drawWalls(tiles) {
+    const key = tiles.join("");
+    if (key === wallsKey) return;
+    wallsKey = key;
+    const w = walls.getContext("2d");
+    w.fillStyle = FLOOR;
+    w.fillRect(0, 0, walls.width, walls.height);
+    const isWall = (x, y) => x < 0 || y < 0 || x >= COLS || y >= ROWS || tiles[y * COLS + x] === TILE.WALL;
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const px = x * SIZE;
+        const py = y * SIZE;
+        const kind = tiles[y * COLS + x];
+        if (kind === TILE.DOOR) {
+          w.fillStyle = "#8a94ad";
+          for (let bar = 0; bar < 4; bar++) w.fillRect(px + 3 + bar * 12, py + 12, 6, SIZE - 24);
+          w.fillRect(px, py + 18, SIZE, 6);
+        }
+        if (kind !== TILE.WALL) continue;
+        w.fillStyle = STONE;
+        w.fillRect(px, py, SIZE, SIZE);
+        // Two rows of bricks, offset from each other.
+        w.fillStyle = STONE_DARK;
+        w.fillRect(px, py + 21, SIZE, 3);
+        w.fillRect(px + (x % 2 ? 12 : 30), py, 3, 21);
+        w.fillRect(px + (x % 2 ? 33 : 9), py + 24, 3, 24);
+        w.fillStyle = STONE_LIGHT;
+        if (!isWall(x, y - 1)) w.fillRect(px, py, SIZE, 3);
+        if (!isWall(x, y + 1)) w.fillRect(px, py + SIZE - 3, SIZE, 3);
+        if (!isWall(x - 1, y)) w.fillRect(px, py, 3, SIZE);
+        if (!isWall(x + 1, y)) w.fillRect(px + SIZE - 3, py, 3, SIZE);
+      }
+    }
+  }
+
+  // More scent: wider, brighter and more solid.
+  function drawTrail(scent) {
+    const width = (s) => 9 + Math.round((s / 255) * 24);
+    const color = (s) => {
+      const k = s / 255;
+      return `rgb(${70 + Math.round(110 * k)} ${8 + Math.round(6 * k)} ${20 + Math.round(14 * k)})`;
+    };
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const here = scent[y * COLS + x];
+        if (!here) continue;
+        const cx = x * SIZE + SIZE / 2;
+        const cy = y * SIZE + SIZE / 2;
+        const w = width(here);
+        ctx.fillStyle = color(here);
+        ctx.fillRect(cx - w / 2, cy - w / 2, w, w);
+        // Half a stroke towards every neighbor that also smells.
+        for (const [dx, dy] of STEP) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || nx >= COLS || !scent[ny * COLS + nx]) continue;
+          if (dx) ctx.fillRect(dx > 0 ? cx : x * SIZE, cy - w / 2, SIZE / 2, w);
+          else ctx.fillRect(cx - w / 2, dy > 0 ? cy : y * SIZE, w, SIZE / 2);
+        }
+      }
+    }
+  }
+
+  function drawDrops(drops, time) {
+    const pulse = 0.22 + 0.08 * Math.sin(time / 400);
+    for (let i = 0; i < drops.length; i++) {
+      if (!drops[i]) continue;
+      const x = (i % COLS) * SIZE + SIZE / 2;
+      const y = Math.floor(i / COLS) * SIZE + SIZE / 2;
+      ctx.fillStyle = `rgb(255 64 85 / ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(x, y + 1, 14, 0, Math.PI * 2);
+      ctx.fill();
+      teardrop(x, y, 1.45, "#ffe3dc");
+      teardrop(x, y + 1, 0.95, "#ff4055");
+    }
+  }
+
+  function teardrop(x, y, scale, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x - 2 * scale, y - 7 * scale, 4 * scale, 4 * scale);
+    ctx.fillRect(x - 4 * scale, y - 3 * scale, 8 * scale, 3 * scale);
+    ctx.fillRect(x - 5 * scale, y, 10 * scale, 4 * scale);
+    ctx.fillRect(x - 3 * scale, y + 4 * scale, 6 * scale, 2 * scale);
+  }
+
+  // Walkers cross the passage by leaving one edge while entering the other.
+  function drawWalker(name, tile, dir, progress, bob) {
+    if (dir === 1) facing[name] = 1;
+    if (dir === 3) facing[name] = -1;
+    const image = sprites[name];
+    const size = image.width * (ZOOM + 1);
+    const [dx, dy] = STEP[dir];
+    const x = ((tile % COLS) + (dx * progress) / UNIT) * SIZE + SIZE / 2;
+    const y = (Math.floor(tile / COLS) + (dy * progress) / UNIT) * SIZE + SIZE / 2 + bob;
+    for (const shift of [-canvas.width, 0, canvas.width]) {
+      if (x + shift < -SIZE || x + shift > canvas.width + SIZE) continue;
+      ctx.save();
+      ctx.translate(Math.round(x + shift), Math.round(y));
+      if (facing[name] === -1) ctx.scale(-1, 1);
+      ctx.drawImage(image, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+  }
+
+  return {
+    draw(view, board, time) {
+      ctx.imageSmoothingEnabled = false;
+      drawWalls(board.tiles);
+      ctx.drawImage(walls, 0, 0);
+      drawTrail(board.scent);
+      drawDrops(board.drops, time);
+      const step = Math.floor(view.tick / 8) % 2 ? -ZOOM : 0;
+      drawWalker("sniffer", view.snifferTile, view.snifferDir, view.snifferProgress, step);
+      drawWalker("vampire", view.vampireTile, view.vampireDir, view.vampireProgress, view.vampireMoving ? step : 0);
+    },
+  };
+}
+
+// Fits the board in its frame without changing its shape.
+export function fitBoard(canvas) {
+  const frame = canvas.parentElement;
+  const scale = Math.min(frame.clientWidth / COLS, frame.clientHeight / ROWS);
+  canvas.style.width = `${Math.floor(scale * COLS)}px`;
+  canvas.style.height = `${Math.floor(scale * ROWS)}px`;
+}

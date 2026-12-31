@@ -1,0 +1,18 @@
+/// Dripula: the whole game simulation, compiled to a freestanding WebAssembly module.
+Package {
+    name: "dripula"
+    toolchain: "0.0.28"
+    src: "src"
+    entry: "dripula.exports"
+    caps: []
+    test_caps: []
+    ffi: Ffi {
+        symbols: [
+            "dripula_state_size",
+            "dripula_start",
+            "dripula_step",
+            "dripula_view",
+            "dripula_tiles",
+        ]
+    }
+}
