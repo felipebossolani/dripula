@@ -1,0 +1,16 @@
+# Blood
+.blood/
+
+# Build output
+*.wasm
+/dist/
+
+# Test output
+/tests/out/
+
+# Local
+node_modules/
+.env
+.env.*
+.DS_Store
+*.log
