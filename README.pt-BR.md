@@ -13,6 +13,10 @@ JavaScript puro.
 
 **Jogue:** <https://felipebossolani.github.io/dripula/>
 
+<a href="docs/media/trailer.pt-BR.mp4"><img src="docs/media/trailer.pt-BR.webp" width="360" alt="Uma volta pelo castelo: o rastro de sangue, o Farejador atrás do cheiro, uma lua de sangue e o labirinto todo pintado"></a>
+
+[Veja o trailer com som](docs/media/trailer.pt-BR.mp4)
+
 ## Como se joga
 
 - **O rastro:** cada passo deixa cheiro. Passar de novo pelo mesmo lugar reforça, e a fome faz você

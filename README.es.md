@@ -13,6 +13,10 @@ JavaScript puro.
 
 **Juega:** <https://felipebossolani.github.io/dripula/>
 
+<a href="docs/media/trailer.es.mp4"><img src="docs/media/trailer.es.webp" width="360" alt="Una vuelta por el castillo: el rastro de sangre, el Rastreador tras el olor, una luna de sangre y el laberinto pintado"></a>
+
+[Mira el tráiler con sonido](docs/media/trailer.es.mp4)
+
 ## Cómo se juega
 
 - **El rastro:** cada paso deja olor. Volver a pasar por el mismo sitio lo refuerza, y el hambre te

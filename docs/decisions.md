@@ -24,3 +24,5 @@ Choices made without asking, all easy to undo.
 | 4 | With reduced motion the replay is skipped; the button still plays it | The final picture is what matters |
 | 4 | Danger is a heartbeat that speeds up; the Sniffer also shows a "!" when it is on a trail | The game stays fair with the sound off |
 | 4 | `web/og.png` is committed | Previews need a file, and `tools/og-image.mjs` can redraw it |
+| 5 | The trailer is made by `tools/trailer.mjs` from the real simulation, vertical (4:5), with the game's own copy and sounds | It fills a phone screen and stays true to the game |
+| 5 | The READMEs show a silent animated picture that links to the video | GitHub does not play video files kept in the repository inside a README |

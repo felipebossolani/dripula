@@ -13,6 +13,10 @@ page around it is plain JavaScript.
 
 **Play it:** <https://felipebossolani.github.io/dripula/>
 
+<a href="docs/media/trailer.en.mp4"><img src="docs/media/trailer.en.webp" width="360" alt="A run through the castle: the trail of blood, the Sniffer on the scent, a blood moon and the final painted maze"></a>
+
+[Watch the trailer with sound](docs/media/trailer.en.mp4)
+
 ## How it plays
 
 - **The trail:** every step leaves scent. Crossing a tile again makes it stronger, and hunger makes
@@ -58,6 +62,7 @@ blood build dripula --target wasm32-unknown-unknown --emit cdylib --release -o w
 sh tools/test.sh             # builds, then runs every suite
 node tools/fairness.mjs      # a bot plays night 1 of 1,000 castles and the whole campaign
 node tools/og-image.mjs      # redraws the link preview, web/og.png
+node tools/trailer.mjs       # renders the trailer into docs/media/ (needs ffmpeg)
 node tools/playtest.mjs      # a bot plays in headless Chrome; screenshots in tests/out/
 ```
 
