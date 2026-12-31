@@ -1,5 +1,7 @@
 # Dripula
 
+**English** · [Português](README.pt-BR.md) · [Español](README.es.md)
+
 You are a starving vampire trapped in a castle. You eat drops of blood, but you
 also bleed, and the ghosts follow the scent.
 
@@ -8,6 +10,17 @@ Dripula is a browser maze game. All game logic is written in
 page around it is plain JavaScript.
 
 **Status:** in development.
+
+## How it plays
+
+- **The trail:** every step leaves scent. Crossing a tile again makes it stronger, and hunger makes
+  you bleed more.
+- **The ghosts:** the Sniffer follows the strongest scent and eats it as it goes. The Ambusher cuts
+  you off, the Warden guards the biggest group of drops, and the Coward only hunts from afar.
+- **The trick:** eat to stay hidden, or walk a stretch twice to make a decoy and slip away.
+- **Daily Castle:** the same new castle for everyone each day, with no last night. `?seed=` in the
+  address opens any castle.
+- **Campaign:** 20 nights across five wings.
 
 ## Requirements
 
@@ -41,6 +54,7 @@ blood build dripula --target wasm32-unknown-unknown --emit cdylib --release -o w
 
 ```sh
 sh tools/test.sh             # builds, then runs every suite
+node tools/fairness.mjs      # a bot plays night 1 of 1,000 castles and the whole campaign
 node tools/playtest.mjs      # a bot plays in headless Chrome; screenshots in tests/out/
 ```
 
@@ -59,3 +73,5 @@ node tools/playtest.mjs      # a bot plays in headless Chrome; screenshots in te
 Created by Felipe Bossolani:
 [X](https://x.com/felipebossolani) ·
 [GitHub](https://github.com/felipebossolani)
+
+Inspired by the maze games of the 80s. Not affiliated with Bandai Namco.

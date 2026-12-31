@@ -23,7 +23,7 @@ pub const SNIFF_MIN: u32 = 16
 
 // Ghosts. Values grow with difficulty, 0 to DIFFICULTY_MAX, up to their limit.
 pub const DIFFICULTY_MAX: u32 = 19
-pub const GHOST_SPEED: u32 = 24
+pub const GHOST_SPEED: u32 = 22
 /// Difficulty steps per extra sub-unit of ghost speed.
 pub const GHOST_SPEED_EVERY: u32 = 3
 pub const GHOST_SPEED_LIMIT: u32 = 30
@@ -31,7 +31,7 @@ pub const FLEE_SPEED: u32 = 14
 pub const EATEN_SPEED: u32 = 64
 pub const CRYPT_SPEED: u32 = 12
 /// Ghosts leave the crypt one by one, this far apart.
-pub const RELEASE_GAP: u32 = 300
+pub const RELEASE_GAP: u32 = 420
 pub const RELEASE_GAP_STEP: u32 = 10
 pub const RESPAWN_TICKS: u32 = 120
 /// The Sniffer gives up on a patrol post after this many tiles.
@@ -74,3 +74,10 @@ pub const CLEARED_TICKS: u32 = 120
 // Mazes
 /// Fewest steps between the vampire's start and the crypt door.
 pub const SAFE_START_STEPS: u32 = 10
+/// Variations tried for one castle before falling back to the fixed maze.
+pub const MAZE_ATTEMPTS: u32 = 40
+/// Rooms filled with stone: the fewest, and how many more there may be.
+pub const MAZE_FILLED_MIN: u32 = 4
+pub const MAZE_FILLED_SPREAD: u32 = 5
+/// Extra openings in the left half once there are no dead ends.
+pub const MAZE_EXTRA_LOOPS: u32 = 10

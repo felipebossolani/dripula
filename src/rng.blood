@@ -1,0 +1,34 @@
+/// A small repeatable random stream (xorshift). Only castle building uses it.
+namespace dripula
+
+@derive(Copy)
+pub struct Rng { state: u32 }
+
+/// Scrambles two numbers into one, so nearby seeds and nights look nothing alike.
+pub fn blend(a: u32, b: u32) -> u32 {
+    let h = a ^ b.wrapping_mul(0x9e37_79b1)
+    h = (h ^ h >> 16).wrapping_mul(0x85eb_ca6b)
+    h = (h ^ h >> 13).wrapping_mul(0xc2b2_ae35)
+    h ^ h >> 16
+}
+
+pub fn new_rng(seed: u32) -> Rng { Rng { state: if seed == 0 { 0x6d2b_79f5 } else { seed } } }
+
+/// A number from 0 to `count` minus one.
+pub fn Rng.pick(mut r: Rng, count: u32) -> u32 {
+    r.state ^= r.state << 13
+    r.state ^= r.state >> 17
+    r.state ^= r.state << 5
+    (r.state >> 4) % count
+}
+
+pub fn Rng.shuffle(mut r: Rng, mut items: [u32]) {
+    let i = items.len().to_u32()
+    while i > 1 {
+        i -= 1
+        let j = r.pick(i + 1)
+        let kept = items[i]
+        items[i] = items[j]
+        items[j] = kept
+    }
+}

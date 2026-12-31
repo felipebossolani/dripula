@@ -63,7 +63,12 @@ async function play([width, height, mobile]) {
   await page.goto(`${origin}/?lang=${LANGUAGE}`);
   await installBot(page);
   await shot("title");
-  await page.evaluate(`document.getElementById("start").click()`);
+  for (const name of ["campaign", "help", "about"]) {
+    await page.evaluate(`document.querySelector('#screen-title [data-go="${name}"]').click()`);
+    await shot(name);
+    await page.evaluate(`document.querySelector('#screen-${name} [data-go="title"]').click()`);
+  }
+  await page.evaluate(`document.getElementById("play-daily").click()`);
   await playWithKeys(page, 6);
   await shot("play");
   await page.key("KeyP");

@@ -7,6 +7,8 @@ pub const PHASE_PLAYING: u32 = 1
 pub const PHASE_CAUGHT: u32 = 2
 pub const PHASE_CLEARED: u32 = 3
 pub const PHASE_OVER: u32 = 4
+/// The last night of the campaign is done.
+pub const PHASE_WON: u32 = 5
 
 // What happened during the last tick, as bits, for sound and effects.
 pub const EVENT_DROP: u32 = 1
@@ -17,6 +19,7 @@ pub const EVENT_BITE: u32 = 16
 pub const EVENT_EXTRA_LIFE: u32 = 32
 pub const EVENT_MOON_ENDING: u32 = 64
 pub const EVENT_OVER: u32 = 128
+pub const EVENT_WON: u32 = 256
 
 @repr(C)
 pub struct Game {
@@ -27,8 +30,10 @@ pub struct Game {
     tick: u32
     phase: u32
     timer: u32
+    mode: u32
+    seed: u32
     night: u32
-    difficulty: u32
+    plan: Night
     events: u32
     score: u32
     lives: u32
@@ -45,17 +50,18 @@ pub struct Game {
     ghosts: [Ghost; 4]
 }
 
-pub fn new_game(night: u32) -> Game {
-    let maze = fixed_maze()
+pub fn new_game(mode: u32, seed: u32, night: u32) -> Game {
     let g = Game {
-        maze,
+        maze: Maze { tiles: [WALL; 567], drops: [NO_DROP; 567] },
         scent: [0; 567],
         way_home: [0; 567],
         tick: 0,
         phase: PHASE_READY,
         timer: 0,
+        mode,
+        seed,
         night,
-        difficulty: 0,
+        plan: night_of(mode, seed, night),
         events: 0,
         score: 0,
         lives: tuning.LIVES,
@@ -77,8 +83,8 @@ pub fn new_game(night: u32) -> Game {
 /// A fresh castle. Score and lives carry over.
 pub fn Game.begin_night(mut g: Game, night: u32) {
     g.night = night
-    g.difficulty = std.num.min(night - 1, tuning.DIFFICULTY_MAX)
-    g.maze = fixed_maze()
+    g.plan = night_of(g.mode, g.seed, night)
+    g.maze = generate_maze(g.plan.seed, night)
     g.drops_left = count_drops(g.maze)
     g.way_home = walk_distances(g.maze, CRYPT_CENTER, true)
     g.regroup()
@@ -91,11 +97,11 @@ pub fn Game.regroup(mut g: Game) {
     g.want = LEFT
     g.last_scented = VAMPIRE_START
     g.vampire = new_walker(VAMPIRE_START, LEFT)
-    g.ghosts = new_ghosts(g.difficulty)
+    g.ghosts = new_ghosts(g.plan.difficulty)
     g.moon = 0
     g.bites = 0
     g.chasing = 0
-    g.mode_timer = scatter_ticks(g.difficulty)
+    g.mode_timer = scatter_ticks(g.plan.difficulty)
     g.phase = PHASE_READY
     g.timer = tuning.READY_TICKS
 }
@@ -103,7 +109,7 @@ pub fn Game.regroup(mut g: Game) {
 /// Runs one tick. `input` is 0 for nothing new, or a direction plus one.
 pub fn Game.step(mut g: Game, input: u32) {
     g.events = 0
-    if g.phase == PHASE_OVER { return }
+    if g.phase == PHASE_OVER || g.phase == PHASE_WON { return }
     g.tick += 1
     if input >= 1 && input <= 4 { g.want = input - 1 }
     if g.phase == PHASE_PLAYING {
@@ -123,6 +129,9 @@ pub fn Game.step(mut g: Game, input: u32) {
         } else {
             g.regroup()
         }
+    } else if is_last_night(g.mode, g.night) {
+        g.phase = PHASE_WON
+        g.events |= EVENT_WON
     } else {
         g.begin_night(g.night + 1)
     }
@@ -160,7 +169,7 @@ pub fn Game.keep_time(mut g: Game) {
         return
     }
     g.chasing = 1 - g.chasing
-    g.mode_timer = if g.chasing == 1 { chase_ticks(g.difficulty) } else { scatter_ticks(g.difficulty) }
+    g.mode_timer = if g.chasing == 1 { chase_ticks(g.plan.difficulty) } else { scatter_ticks(g.plan.difficulty) }
     g.turn_ghosts_back()
 }
 
@@ -243,7 +252,7 @@ priv fn Game.raise_moon(mut g: Game) {
     g.hunger -= std.num.min(g.hunger, tuning.HUNGER_PER_MOON)
     g.events |= EVENT_MOON
     g.add_score(tuning.SCORE_MOON)
-    g.moon = moon_ticks(g.difficulty)
+    g.moon = moon_ticks(g.plan.difficulty)
     g.bites = 0
     g.scare_ghosts()
 }

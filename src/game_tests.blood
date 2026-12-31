@@ -1,7 +1,15 @@
 namespace dripula
 
+priv fn fixed_game() -> Game {
+    let g = new_game(MODE_DAILY, 1, 1)
+    g.maze = fixed_maze()
+    g.drops_left = count_drops(g.maze)
+    g.way_home = walk_distances(g.maze, CRYPT_CENTER, true)
+    g
+}
+
 priv fn playing() -> Game {
-    let g = new_game(1)
+    let g = fixed_game()
     g.phase = PHASE_PLAYING
     g.chasing = 1
     g.mode_timer = 1000000
@@ -44,8 +52,8 @@ test "a wall in the wrong place is caught" {
 }
 
 test "same inputs give the same final state" (seed: u64) {
-    let a = new_game(1)
-    let b = new_game(1)
+    let a = new_game(MODE_DAILY, seed.to_u32(), 1)
+    let b = new_game(MODE_DAILY, seed.to_u32(), 1)
     for tick in 0..6000u32 { a.step(scripted_input(seed.to_u32(), tick)) }
     for tick in 0..6000u32 { b.step(scripted_input(seed.to_u32(), tick)) }
     assert a.tick == b.tick && a.phase == b.phase && a.hunger == b.hunger
@@ -180,7 +188,8 @@ test "a patrolling sniffer visits every corner of the castle" {
 }
 
 test "only a mode change turns ghosts back" (seed: u64) {
-    let g = new_game(1)
+    let g = new_game(MODE_DAILY, seed.to_u32(), 1)
+    let checked: u32 = 0
     for tick in 0..8000u32 {
         let before = g.ghosts
         let chasing = g.chasing
@@ -193,13 +202,15 @@ test "only a mode change turns ghosts back" (seed: u64) {
             let roaming = was.state == GHOST_ROAMING && now.state == GHOST_ROAMING
             if roaming && !changed && g.phase == PHASE_PLAYING {
                 assert now.body.dir != opposite(was.body.dir)
+                checked += 1
             }
         }
     }
+    assert checked > 1000
 }
 
 test "ghosts stay on open tiles and bitten ones get home" (seed: u64) {
-    let g = new_game(1)
+    let g = new_game(MODE_DAILY, seed.to_u32(), 1)
     for tick in 0..8000u32 {
         if g.phase == PHASE_PLAYING && tick % 1500 == 700 {
             for i in 0..4u32 {

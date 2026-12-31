@@ -1,0 +1,243 @@
+/// Castles from a seed.
+///
+/// The left half is a grid of 5 x 13 rooms, one every two tiles. Corridors join them into a tree,
+/// every dead end gets a second way out, a few extra loops open up, and the half is mirrored.
+/// The rooms around the crypt and the one where the vampire wakes up are always there.
+namespace dripula
+
+const ROOM_COLS: u32 = 5
+const ROOM_ROWS: u32 = 13
+const ROOMS: u32 = 65
+/// The room swallowed by the crypt.
+const CRYPT_ROOM: u32 = 34
+const START_ROOM: u32 = 54
+/// Rooms that can never be filled with stone: the ring around the crypt and the start.
+const KEPT_ROOMS: [u32; 6] = [28, 29, 33, 38, 39, START_ROOM]
+/// Two walls per room: `room * 2` leads right, `room * 2 + 1` leads down. In the last column
+/// "right" is the opening in the middle of the castle, towards the room's own mirror image.
+const WALLS: u32 = 130
+
+struct Plan {
+    solid: [bool; 65]
+    open: [bool; 130]
+    passage: [bool; 13]
+}
+
+pub fn generate_maze(seed: u32, night: u32) -> Maze { first_valid_maze(blend(seed, night), tuning.MAZE_ATTEMPTS) }
+
+/// Tries one variation after another, always in the same order, then falls back to the fixed maze.
+pub fn first_valid_maze(seed: u32, attempts: u32) -> Maze {
+    for attempt in 0..attempts {
+        if draw_plan(blend(seed, attempt + 1)) is .Some(plan) {
+            let maze = carve(plan)
+            if maze_fault(maze) == MAZE_OK { return maze }
+        }
+    }
+    fixed_maze()
+}
+
+/// The room on the other side of a wall. A middle opening leads back to the same room.
+priv fn beyond(wall: u32) -> u32 {
+    let room = wall / 2
+    if wall % 2 == 1 {
+        room + ROOM_COLS
+    } else if room % ROOM_COLS == ROOM_COLS - 1 {
+        room
+    } else {
+        room + 1
+    }
+}
+
+priv fn Plan.can_open(plan: Plan, wall: u32) -> bool {
+    let room = wall / 2
+    if wall % 2 == 1 && room / ROOM_COLS == ROOM_ROWS - 1 { return false }
+    !plan.solid[room] && !plan.solid[beyond(wall)]
+}
+
+/// The walls around a room: right, down, left, up. `WALLS` stands for the castle's outer edge.
+priv fn walls_of(room: u32) -> [u32; 4] {
+    [
+        room * 2,
+        if room / ROOM_COLS == ROOM_ROWS - 1 { WALLS } else { room * 2 + 1 },
+        if room % ROOM_COLS == 0 { WALLS } else { (room - 1) * 2 },
+        if room < ROOM_COLS { WALLS } else { (room - ROOM_COLS) * 2 + 1 },
+    ]
+}
+
+priv fn Plan.exits(plan: Plan, room: u32) -> u32 {
+    let exits: u32 = 0
+    for wall in walls_of(room) {
+        if wall < WALLS && plan.open[wall] { exits += 1 }
+    }
+    if room % ROOM_COLS == 0 && plan.passage[room / ROOM_COLS] { exits += 1 }
+    exits
+}
+
+/// The representative of a room's connected group.
+priv fn root_of(group: [u32; 65], room: u32) -> u32 {
+    let at = room
+    while group[at] != at { at = group[at] }
+    at
+}
+
+priv fn draw_plan(seed: u32) -> Option<Plan> {
+    let rng = new_rng(seed)
+    let plan = Plan { solid: [false; 65], open: [false; 130], passage: [false; 13] }
+    plan.solid[CRYPT_ROOM] = true
+    fill_rooms(mut plan, mut rng)
+    // The ring around the crypt, and the corridor where the vampire starts.
+    for wall in [28u32 * 2, 28 * 2 + 1, 33 * 2 + 1, 38 * 2, 29 * 2, 39 * 2, START_ROOM * 2] {
+        plan.open[wall] = true
+    }
+    open_passages(mut plan, mut rng)
+    if !connect_rooms(mut plan, mut rng) { return .None }
+    if !remove_dead_ends(mut plan, mut rng) { return .None }
+    open_loops(mut plan, mut rng)
+    .Some(plan)
+}
+
+/// Fills a few rooms with stone, for thicker walls and less regular corridors.
+priv fn fill_rooms(mut plan: Plan, mut rng: Rng) {
+    let count = tuning.MAZE_FILLED_MIN + rng.pick(tuning.MAZE_FILLED_SPREAD)
+    for _ in 0..count {
+        let room = rng.pick(ROOMS)
+        let kept = false
+        for k in KEPT_ROOMS {
+            if k == room { kept = true }
+        }
+        if !kept { plan.solid[room] = true }
+    }
+}
+
+priv fn open_passages(mut plan: Plan, mut rng: Rng) {
+    if rng.pick(2) == 0 {
+        plan.passage[4 + rng.pick(5)] = true
+    } else {
+        plan.passage[2 + rng.pick(3)] = true
+        plan.passage[8 + rng.pick(3)] = true
+    }
+}
+
+/// Opens walls in random order wherever they join two separate groups.
+priv fn connect_rooms(mut plan: Plan, mut rng: Rng) -> bool {
+    let group: [u32; 65] = [0; 65]
+    for room in 0..ROOMS { group[room] = room }
+    let order = shuffled_walls(mut rng)
+    // Walls that are already open come first.
+    for pass in 0..2u32 {
+        for wall in order {
+            if plan.can_open(wall) && (pass == 1 || plan.open[wall]) {
+                let a = root_of(group, wall / 2)
+                let b = root_of(group, beyond(wall))
+                if a != b {
+                    group[a] = b
+                    plan.open[wall] = true
+                }
+            }
+        }
+    }
+    let home = root_of(group, START_ROOM)
+    for room in 0..ROOMS {
+        if !plan.solid[room] && root_of(group, room) != home { return false }
+        if plan.solid[room] && room % ROOM_COLS == 0 && plan.passage[room / ROOM_COLS] { return false }
+    }
+    true
+}
+
+priv fn shuffled_walls(mut rng: Rng) -> [u32; 130] {
+    let order: [u32; 130] = [0; 130]
+    for i in 0..WALLS { order[i] = i }
+    rng.shuffle(mut order)
+    order
+}
+
+priv fn remove_dead_ends(mut plan: Plan, mut rng: Rng) -> bool {
+    for room in 0..ROOMS {
+        if !plan.solid[room] && plan.exits(room) < 2 {
+            let choices = walls_of(room)
+            rng.shuffle(mut choices)
+            for wall in choices {
+                if plan.exits(room) < 2 && wall < WALLS && !plan.open[wall] && plan.can_open(wall) {
+                    plan.open[wall] = true
+                }
+            }
+            if plan.exits(room) < 2 { return false }
+        }
+    }
+    true
+}
+
+/// Opens a few more walls: loops are what lets a player shake off a ghost.
+priv fn open_loops(mut plan: Plan, mut rng: Rng) {
+    let left = tuning.MAZE_EXTRA_LOOPS
+    for wall in shuffled_walls(mut rng) {
+        if left > 0 && !plan.open[wall] && plan.can_open(wall) && !plan.makes_pillar(wall) {
+            plan.open[wall] = true
+            left -= 1
+        }
+    }
+}
+
+/// Whether opening this wall would leave a one-tile pillar with corridors all around it.
+priv fn Plan.makes_pillar(plan: Plan, wall: u32) -> bool {
+    let room = wall / 2
+    let right = room * 2
+    let down = room * 2 + 1
+    let last_col = room % ROOM_COLS == ROOM_COLS - 1
+    let last_row = room / ROOM_COLS == ROOM_ROWS - 1
+    if wall == right {
+        let below = !last_row && plan.open[down] && plan.open[beyond(down) * 2] && (last_col || plan.open[beyond(right) * 2 + 1])
+        if below { return true }
+        if room < ROOM_COLS { return false }
+        let above = room - ROOM_COLS
+        plan.open[above * 2] && plan.open[above * 2 + 1] && (last_col || plan.open[(above + 1) * 2 + 1])
+    } else {
+        let on_right = plan.open[right] && plan.open[beyond(down) * 2] && (last_col || plan.open[beyond(right) * 2 + 1])
+        if on_right { return true }
+        if room % ROOM_COLS == 0 { return false }
+        let before = room - 1
+        plan.open[before * 2] && plan.open[before * 2 + 1] && plan.open[(before + ROOM_COLS) * 2]
+    }
+}
+
+/// Writes one tile and its mirror image.
+priv fn Maze.dig(mut maze: Maze, x: u32, y: u32) {
+    for tile in [tile_at(x, y), tile_at(COLS - 1 - x, y)] {
+        maze.tiles[tile] = FLOOR
+        if tile != VAMPIRE_START { maze.drops[tile] = DROP }
+    }
+}
+
+priv fn carve(plan: Plan) -> Maze {
+    let maze = Maze { tiles: [WALL; 567], drops: [NO_DROP; 567] }
+    for room in 0..ROOMS {
+        if !plan.solid[room] {
+            let x = room % ROOM_COLS * 2 + 1
+            let y = room / ROOM_COLS * 2 + 1
+            maze.dig(x, y)
+            if plan.open[room * 2] { maze.dig(x + 1, y) }
+            if plan.open[room * 2 + 1] { maze.dig(x, y + 1) }
+            if x == 1 && plan.passage[room / ROOM_COLS] { maze.dig(0, y) }
+        }
+    }
+    for tile in [CRYPT_CENTER - 1, CRYPT_CENTER, CRYPT_CENTER + 1] { maze.tiles[tile] = CRYPT }
+    maze.tiles[CRYPT_CENTER - COLS] = DOOR
+    maze.place_moons()
+    maze
+}
+
+/// One moon near each corner.
+priv fn Maze.place_moons(mut maze: Maze) {
+    for corner in [tile_at(1, 3), tile_at(1, 23)] {
+        let best = corner
+        let best_distance = std.u32.MAX
+        for i in 0..TILES {
+            if i % COLS < 10 && maze.drops[i] == DROP && tile_distance(i, corner) < best_distance {
+                best = i
+                best_distance = tile_distance(i, corner)
+            }
+        }
+        maze.drops[best] = MOON
+        maze.drops[best + COLS - 1 - 2 * (best % COLS)] = MOON
+    }
+}

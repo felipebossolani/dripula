@@ -169,7 +169,14 @@ function sprite(rows, colors, outline) {
   return c;
 }
 
+let cache;
+
 export function createSprites() {
+  cache ??= buildSprites();
+  return cache;
+}
+
+function buildSprites() {
   const ghost = (rows, colors) => ({
     normal: sprite(rows, colors, "#0a0c14"),
     scared: sprite(rows, { ...colors, ...SCARED }, "#c3cff2"),
@@ -208,9 +215,12 @@ export function drawLogo(target) {
   });
 }
 
-export function drawLifeIcon(target) {
-  const image = createSprites().vampire;
+function copyTo(target, image) {
   target.width = image.width;
   target.height = image.height;
   target.getContext("2d").drawImage(image, 0, 0);
 }
+
+export function drawLifeIcon(target) { copyTo(target, createSprites().vampire); }
+
+export function drawPortrait(target, name) { copyTo(target, createSprites()[name].normal); }

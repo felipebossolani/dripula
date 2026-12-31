@@ -87,7 +87,7 @@ pub fn Game.move_ghost(mut g: Game, i: u32) {
     } else if ghost.state == GHOST_BITTEN {
         if g.ghosts[i].body.advance(tuning.EATEN_SPEED) { g.return_to_crypt(i) }
     } else {
-        let speed = if ghost.scared == 1 { tuning.FLEE_SPEED } else { ghost_speed(g.difficulty) }
+        let speed = if ghost.scared == 1 { tuning.FLEE_SPEED } else { ghost_speed(g.plan.difficulty) }
         if g.ghosts[i].body.advance(speed) { g.roam(i) }
     }
 }

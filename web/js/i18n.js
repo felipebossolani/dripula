@@ -1,8 +1,10 @@
 // All copy lives in web/i18n/*.json. The simulation never sees a language.
 
-export const LANGUAGES = ["en", "pt-BR", "es"];
-const STORAGE_KEY = "dripula.lang";
+import { load, save } from "./storage.js";
 
+export const LANGUAGES = ["en", "pt-BR", "es"];
+
+const listeners = [];
 let language = "en";
 let messages = {};
 
@@ -21,24 +23,26 @@ export function pickLanguage(search, saved, browser) {
   return "en";
 }
 
-function savedLanguage() {
-  try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
-}
-
 export async function initI18n() {
   const loaded = await Promise.all(LANGUAGES.map(async (l) => {
     const response = await fetch(new URL(`../i18n/${l}.json`, import.meta.url));
     return [l, await response.json()];
   }));
   messages = Object.fromEntries(loaded);
-  setLanguage(pickLanguage(location.search, savedLanguage(), navigator.languages));
+  setLanguage(pickLanguage(location.search, load("lang"), navigator.languages));
 }
 
-export function setLanguage(next) {
+export function onLanguageChange(listener) { listeners.push(listener); }
+
+export function setLanguage(next, { remember = false } = {}) {
   language = next;
+  if (remember) save("lang", next);
   document.documentElement.lang = next;
   for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
   for (const el of document.querySelectorAll("[data-i18n-label]")) el.setAttribute("aria-label", t(el.dataset.i18nLabel));
+  for (const el of document.querySelectorAll('meta[name$="description"], meta[property$="description"]')) el.content = t("meta.description");
+  for (const el of document.querySelectorAll('meta[name$=":title"], meta[property$=":title"]')) el.content = t("meta.title");
+  for (const listener of listeners) listener();
 }
 
 export function currentLanguage() { return language; }
@@ -50,3 +54,8 @@ export function t(key, values = {}) {
 }
 
 export function formatNumber(n) { return new Intl.NumberFormat(language).format(n); }
+
+// The daily castle belongs to a UTC day, so its date is written in UTC too.
+export function formatDate(date) {
+  return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+}

@@ -5,8 +5,10 @@ export const ROWS = 27;
 export const TILES = COLS * ROWS;
 
 export const TILE = { WALL: 0, FLOOR: 1, CRYPT: 2, DOOR: 3 };
-export const PHASE = { READY: 0, PLAYING: 1, CAUGHT: 2, CLEARED: 3, OVER: 4 };
-export const EVENT = { DROP: 1, CAUGHT: 2, CLEARED: 4, MOON: 8, BITE: 16, EXTRA_LIFE: 32, MOON_ENDING: 64, OVER: 128 };
+export const PHASE = { READY: 0, PLAYING: 1, CAUGHT: 2, CLEARED: 3, OVER: 4, WON: 5 };
+export const EVENT = { DROP: 1, CAUGHT: 2, CLEARED: 4, MOON: 8, BITE: 16, EXTRA_LIFE: 32, MOON_ENDING: 64, OVER: 128, WON: 256 };
+export const MODE = { DAILY: 0, CAMPAIGN: 1 };
+export const CAMPAIGN_NIGHTS = 20;
 export const GHOST = { WAITING: 0, LEAVING: 1, ROAMING: 2, BITTEN: 3 };
 export const GHOST_NAMES = ["sniffer", "ambusher", "warden", "coward"];
 export const UNIT = 256;
@@ -15,6 +17,7 @@ export const UNIT = 256;
 const FIELDS = [
   "tick", "phase", "timer", "night", "events", "score", "lives", "hunger", "dropsLeft", "moon", "chasing",
   "vampireTile", "vampireDir", "vampireProgress", "vampireMoving",
+  "mode", "seed", "nameKey", "palette",
 ];
 const GHOST_FIELDS = ["tile", "dir", "progress", "state", "scared", "tracking"];
 const VIEW_LENGTH = FIELDS.length + GHOST_NAMES.length * GHOST_FIELDS.length;
@@ -35,8 +38,8 @@ class Game {
     this.tilesPtr = alloc(wasm, TILES * 3);
   }
 
-  start(night) {
-    this.wasm.dripula_start(this.state, night);
+  start({ mode, seed, night }) {
+    this.wasm.dripula_start(this.state, mode, seed, night);
   }
 
   step(input) {

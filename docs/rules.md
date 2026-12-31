@@ -68,3 +68,19 @@ They turn back only when that mode changes or a blood moon rises.
 - Direction order for every tie: up, right, down, left.
 - The last direction asked for is kept until it can be taken.
 - The vampire may turn back at any moment.
+
+## Castles
+
+- `generate_maze(seed, night)` builds every castle in both modes. The only thing a mode decides is
+  the seed, difficulty, palette and name of each night (`src/nights.blood`).
+- The left half is a grid of 5 x 13 rooms. A few are filled with stone, the rest are joined at
+  random until all connect, dead ends get a second exit, some extra loops open, and the half is
+  mirrored.
+- `src/validate.blood` checks each result: symmetric, one-tile corridors, no dead ends, all drops
+  reachable, one or two secret passages, four moons, and a start far from the crypt. A castle that
+  fails is replaced by the next variation of the same seed, and after the last one by a fixed maze.
+
+**Daily Castle:** the seed is the UTC date as a number (20261231). It never ends, and difficulty
+grows until night 20.
+
+**Campaign:** 20 nights, four per wing. Clearing one unlocks the next.

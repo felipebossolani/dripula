@@ -13,3 +13,9 @@ Choices made without asking, all easy to undo.
 | 2 | Moons count as drops for clearing the night | One rule, no exceptions |
 | 2 | The Sniffer ignores scent during scatter | The player gets the same pause from all four ghosts |
 | 2 | Remaining drops are no longer in the HUD | The maze shows them, and score needs the room at 360 px |
+| 3 | Campaign seeds were picked so that the test bot can beat all 20 nights | Proof that each one can be won |
+| 3 | `name_key` in the campaign table is a number; the page turns 7 into `night.7` | WASM never returns text |
+| 3 | A campaign run starts at any unlocked night, with three fresh lives | Losing never sends the player back to night 1 |
+| 3 | `?seed=` accepts any text; words are hashed to a number | A link never breaks |
+| 3 | Shared campaign results have no `?seed=` | That link opens a daily-style castle, which would be a different maze |
+| 3 | Preview tags assume `https://felipebossolani.github.io/dripula/` | They need a full address; change it in `web/index.html` if the game lives elsewhere |

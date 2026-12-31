@@ -1,0 +1,54 @@
+/// Which castle each night has. This is the only place where the two modes differ.
+namespace dripula
+
+pub const MODE_DAILY: u32 = 0
+pub const MODE_CAMPAIGN: u32 = 1
+pub const CAMPAIGN_NIGHTS: u32 = 20
+pub const WINGS: u32 = 5
+
+/// `name_key` is a number: the page turns 7 into the copy key `night.7`, and 0 means no name.
+@derive(Copy)
+@repr(C)
+pub struct Night {
+    name_key: u32
+    seed: u32
+    difficulty: u32
+    palette: u32
+}
+
+/// Four nights per wing: Crypt, Dungeon, Library, Ballroom, Tower. The wing sets the palette.
+const CAMPAIGN: [Night; 20] = [
+    Night { name_key: 1, seed: 101, difficulty: 0, palette: 0 },
+    Night { name_key: 2, seed: 122, difficulty: 1, palette: 0 },
+    Night { name_key: 3, seed: 113, difficulty: 2, palette: 0 },
+    Night { name_key: 4, seed: 114, difficulty: 4, palette: 0 },
+    Night { name_key: 5, seed: 211, difficulty: 3, palette: 1 },
+    Night { name_key: 6, seed: 202, difficulty: 4, palette: 1 },
+    Night { name_key: 7, seed: 223, difficulty: 5, palette: 1 },
+    Night { name_key: 8, seed: 224, difficulty: 7, palette: 1 },
+    Night { name_key: 9, seed: 321, difficulty: 6, palette: 2 },
+    Night { name_key: 10, seed: 372, difficulty: 7, palette: 2 },
+    Night { name_key: 11, seed: 323, difficulty: 9, palette: 2 },
+    Night { name_key: 12, seed: 304, difficulty: 11, palette: 2 },
+    Night { name_key: 13, seed: 401, difficulty: 10, palette: 3 },
+    Night { name_key: 14, seed: 402, difficulty: 11, palette: 3 },
+    Night { name_key: 15, seed: 413, difficulty: 13, palette: 3 },
+    Night { name_key: 16, seed: 414, difficulty: 15, palette: 3 },
+    Night { name_key: 17, seed: 551, difficulty: 14, palette: 4 },
+    Night { name_key: 18, seed: 509, difficulty: 17, palette: 4 },
+    Night { name_key: 19, seed: 506, difficulty: 18, palette: 4 },
+    Night { name_key: 20, seed: 534, difficulty: 19, palette: 4 },
+]
+
+/// `night` counts from 1. The daily castle never runs out of nights; it only gets harder.
+pub fn night_of(mode: u32, seed: u32, night: u32) -> Night {
+    if mode == MODE_CAMPAIGN { return CAMPAIGN[std.num.min(night, CAMPAIGN_NIGHTS) - 1] }
+    Night {
+        name_key: 0,
+        seed,
+        difficulty: std.num.min(night - 1, tuning.DIFFICULTY_MAX),
+        palette: (night - 1) / 4 % WINGS,
+    }
+}
+
+pub fn is_last_night(mode: u32, night: u32) -> bool { mode == MODE_CAMPAIGN && night >= CAMPAIGN_NIGHTS }

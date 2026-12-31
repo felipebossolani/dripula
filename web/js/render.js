@@ -7,9 +7,14 @@ const ZOOM = 3;
 const SIZE = ART * ZOOM;
 
 const FLOOR = "#0a0c14";
-const STONE = "#1b2336";
-const STONE_LIGHT = "#33415f";
-const STONE_DARK = "#121829";
+// One kind of bluish stone per wing: Crypt, Dungeon, Library, Ballroom, Tower.
+const STONES = [
+  { base: "#1b2336", light: "#3d4f78", dark: "#121829" },
+  { base: "#182b33", light: "#38606d", dark: "#0f1e24" },
+  { base: "#25223c", light: "#544c84", dark: "#19172b" },
+  { base: "#2a2140", light: "#66508f", dark: "#1c162c" },
+  { base: "#222a3a", light: "#5f7194", dark: "#171d2a" },
+];
 const MOON_WARNING = 120;
 const STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
@@ -26,8 +31,9 @@ export function createRenderer(canvas) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let popups = [];
 
-  function drawWalls(tiles) {
-    const key = tiles.join("");
+  function drawWalls(tiles, palette) {
+    const key = palette + tiles.join("");
+    const stone = STONES[palette];
     if (key === wallsKey) return;
     wallsKey = key;
     const w = walls.getContext("2d");
@@ -45,14 +51,14 @@ export function createRenderer(canvas) {
           w.fillRect(px, py + 18, SIZE, 6);
         }
         if (kind !== TILE.WALL) continue;
-        w.fillStyle = STONE;
+        w.fillStyle = stone.base;
         w.fillRect(px, py, SIZE, SIZE);
         // Two rows of bricks, offset from each other.
-        w.fillStyle = STONE_DARK;
+        w.fillStyle = stone.dark;
         w.fillRect(px, py + 21, SIZE, 3);
         w.fillRect(px + (x % 2 ? 12 : 30), py, 3, 21);
         w.fillRect(px + (x % 2 ? 33 : 9), py + 24, 3, 24);
-        w.fillStyle = STONE_LIGHT;
+        w.fillStyle = stone.light;
         if (!isWall(x, y - 1)) w.fillRect(px, py, SIZE, 3);
         if (!isWall(x, y + 1)) w.fillRect(px, py + SIZE - 3, SIZE, 3);
         if (!isWall(x - 1, y)) w.fillRect(px, py, 3, SIZE);
@@ -200,7 +206,7 @@ export function createRenderer(canvas) {
     },
     draw(view, board, time) {
       ctx.imageSmoothingEnabled = false;
-      drawWalls(board.tiles);
+      drawWalls(board.tiles, view.palette);
       ctx.drawImage(walls, 0, 0);
       drawTrail(board.scent);
       drawDrops(board.drops, time);

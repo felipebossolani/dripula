@@ -10,7 +10,7 @@ pub const GHOST_FIELDS: u32 = 6
 pub fn state_size() -> u32 { std.mem.size_of<Game>().to_u32() }
 
 @export("dripula_start")
-pub fn start(mut g: Game, night: u32) { g = new_game(night) }
+pub fn start(mut g: Game, mode: u32, seed: u32, night: u32) { g = new_game(mode, seed, std.num.max(night, 1)) }
 
 @export("dripula_step")
 pub fn step(mut g: Game, input: u32) { g.step(input) }
@@ -19,7 +19,7 @@ pub fn step(mut g: Game, input: u32) { g.step(input) }
 /// `web/js/engine.js` names the same slots.
 @export("dripula_view")
 pub fn view_state(g: Game, mut out: [u32]) {
-    let numbers: [u32; 15] = [
+    let numbers: [u32; 19] = [
         g.tick,
         g.phase,
         g.timer,
@@ -35,6 +35,10 @@ pub fn view_state(g: Game, mut out: [u32]) {
         g.vampire.dir,
         g.vampire.progress,
         g.vampire.moving,
+        g.mode,
+        g.seed,
+        g.plan.name_key,
+        g.plan.palette,
     ]
     let at: u32 = 0
     for n in numbers {

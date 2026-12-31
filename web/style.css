@@ -11,7 +11,7 @@
 
 * { box-sizing: border-box; margin: 0; }
 
-html, body { height: 100%; }
+html, body { height: 100%; overscroll-behavior: none; }
 
 body {
   background: var(--ink);
@@ -33,13 +33,15 @@ body {
 
 #hud {
   width: min(100%, 560px);
-  display: grid;
-  gap: 4px;
-  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 4px 12px;
   font-size: 14px;
   color: var(--muted);
 }
 #hud b { color: var(--text); font-variant-numeric: tabular-nums; }
+.meters { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .stat { white-space: nowrap; }
 .lives { display: flex; align-items: center; gap: 6px; }
@@ -78,35 +80,72 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: safe center;
-  gap: 16px;
-  padding: 24px 20px;
+  gap: 12px;
+  padding: 16px 20px;
   overflow-y: auto;
-  background: rgb(10 12 20 / 88%);
+  background: rgb(10 12 20 / 94%);
   text-align: center;
 }
 body[data-screen="title"] #screen-title,
+body[data-screen="campaign"] #screen-campaign,
+body[data-screen="help"] #screen-help,
+body[data-screen="about"] #screen-about,
 body[data-screen="paused"] #screen-paused,
 body[data-screen="over"] #screen-over,
 body[data-screen="error"] #screen-error { display: flex; }
+body[data-screen="playing"] #stage { touch-action: none; }
+.screen > * { flex-shrink: 0; }
 
 h1 { line-height: 0; }
 h2 { font-size: 24px; color: var(--bone); }
 .logo { width: min(78vw, 420px); image-rendering: pixelated; }
 .big { font-size: 22px; font-weight: 700; }
 .tagline { max-width: 34ch; color: var(--bone); }
-.howto { list-style: none; padding: 0; max-width: 40ch; display: grid; gap: 8px; font-size: 14px; color: var(--muted); }
+.muted { color: var(--muted); }
+.howto { list-style: none; padding: 0; width: min(100%, 42ch); display: grid; gap: 8px; font-size: 14px; }
+.cast { text-align: left; color: var(--muted); }
+.cast li { display: flex; align-items: center; gap: 12px; }
+.cast canvas { flex: none; width: 36px; height: 36px; image-rendering: pixelated; }
+.cast span { min-width: 0; }
+.prose { max-width: 42ch; }
+.link { color: #a9c3ff; display: inline-block; padding: 10px 0; }
 
 button {
   min-height: 48px;
-  min-width: 200px;
-  max-width: 100%;
-  padding: 10px 20px;
+  width: min(100%, 300px);
+  padding: 8px 16px;
   font: inherit;
   color: var(--text);
   background: var(--stone);
   border: 2px solid var(--stone-light);
   cursor: pointer;
+  touch-action: manipulation;
 }
+button small { display: block; font-size: 13px; font-weight: 400; opacity: 0.8; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.icon { width: 44px; min-height: 44px; padding: 8px; background: none; border: 0; flex: none; }
+.icon svg, .credits svg { display: block; width: 24px; height: 24px; }
+body:not([data-screen="playing"]) #pause { visibility: hidden; }
+
+.pair { display: flex; gap: 12px; width: min(100%, 300px); }
+.pair button { flex: 1; min-width: 0; padding: 8px 4px; }
+
+.languages { display: flex; gap: 8px; }
+.languages button { width: 52px; min-height: 44px; padding: 4px; font-size: 14px; }
+.languages button[aria-pressed="true"] { border-color: var(--bone); color: var(--bone); font-weight: 700; }
+
+.credits { display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); }
+.credits a { display: grid; place-items: center; width: 44px; height: 44px; color: var(--muted); }
+.credits a:hover { color: var(--text); }
+.credits svg { width: 20px; height: 20px; }
+
+#wings { width: min(100%, 520px); display: grid; gap: 12px; }
+#wings h3 { font-size: 14px; color: var(--muted); text-align: left; margin-bottom: 4px; }
+.nights { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nights button { width: 100%; min-width: 0; min-height: 56px; padding: 6px 8px; font-size: 14px; text-align: left; line-height: 1.25; overflow-wrap: anywhere; }
+.nights b { color: var(--bone); }
+#share-status { min-height: 1.4em; font-size: 14px; }
+
 button.primary { color: var(--ink); background: var(--bone); border-color: var(--bone); font-weight: 700; }
 button:hover { border-color: var(--text); }
 :focus-visible { outline: 3px solid #8fb4ff; outline-offset: 3px; }

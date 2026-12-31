@@ -1,0 +1,82 @@
+namespace dripula
+
+priv fn same_maze(a: Maze, b: Maze) -> bool {
+    for i in 0..TILES {
+        if a.tiles[i] != b.tiles[i] || a.drops[i] != b.drops[i] { return false }
+    }
+    true
+}
+
+/// `blood test` runs this for seeds 0 to 7, a hundred castles each.
+test "every seed gives a playable castle" (seed: u64) {
+    let fallbacks: u32 = 0
+    for i in 0..100u32 {
+        let maze = generate_maze(seed.to_u32() * 7919 + i, 1 + i % 25)
+        assert maze_fault(maze) == MAZE_OK
+        if same_maze(maze, fixed_maze()) { fallbacks += 1 }
+    }
+    assert fallbacks == 0
+}
+
+test "the same seed and night give the same castle" (seed: u64) {
+    let a = generate_maze(seed.to_u32(), 3)
+    assert same_maze(a, generate_maze(seed.to_u32(), 3))
+    assert !same_maze(a, generate_maze(seed.to_u32(), 4))
+    assert !same_maze(a, generate_maze(seed.to_u32() + 1, 3))
+}
+
+test "without a valid variation the fixed maze is used" {
+    assert same_maze(first_valid_maze(7, 0), fixed_maze())
+}
+
+test "all twenty campaign nights are playable, in order" {
+    for night in 1..CAMPAIGN_NIGHTS + 1 {
+        let plan = night_of(MODE_CAMPAIGN, 0, night)
+        assert plan.name_key == night
+        assert plan.palette == (night - 1) / 4
+        assert plan.difficulty <= tuning.DIFFICULTY_MAX
+        let maze = generate_maze(plan.seed, night)
+        assert maze_fault(maze) == MAZE_OK
+        assert !same_maze(maze, fixed_maze())
+    }
+}
+
+test "the sniffer runs out of trail in every campaign castle" {
+    for night in 1..CAMPAIGN_NIGHTS + 1 {
+        let g = new_game(MODE_CAMPAIGN, 0, night)
+        g.chasing = 1
+        for i in 0..TILES {
+            if g.is_floor(i) { g.scent[i] = 255 }
+        }
+        let quiet: u32 = 0
+        let followed: u32 = 0
+        for _ in 0..60000u32 {
+            let tile = g.ghosts[SNIFFER].body.tile
+            g.move_ghost(SNIFFER)
+            if g.ghosts[SNIFFER].body.tile != tile {
+                if g.ghosts[SNIFFER].tracking == 1 {
+                    followed += 1
+                    quiet = 0
+                } else {
+                    quiet += 1
+                }
+            }
+        }
+        assert followed <= 5 * TILES
+        assert quiet > 200
+    }
+}
+
+test "the campaign ends after its last night and the daily castle does not" {
+    for mode in [MODE_DAILY, MODE_CAMPAIGN] {
+        let g = new_game(mode, 5, CAMPAIGN_NIGHTS)
+        g.phase = PHASE_CLEARED
+        g.step(0)
+        for _ in 0..tuning.CLEARED_TICKS { g.step(0) }
+        if mode == MODE_CAMPAIGN {
+            assert g.phase == PHASE_WON
+        } else {
+            assert g.night == CAMPAIGN_NIGHTS + 1
+        }
+    }
+}
