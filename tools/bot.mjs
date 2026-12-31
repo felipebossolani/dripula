@@ -11,7 +11,7 @@ export function neighbor(tile, dir) {
   return y * COLS + x;
 }
 
-function distances(tiles, sources) {
+export function distances(tiles, sources) {
   const steps = new Int32Array(TILES).fill(9999);
   const queue = [...sources];
   for (const s of queue) steps[s] = 0;
