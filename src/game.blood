@@ -6,114 +6,82 @@ pub const PHASE_READY: u32 = 0
 pub const PHASE_PLAYING: u32 = 1
 pub const PHASE_CAUGHT: u32 = 2
 pub const PHASE_CLEARED: u32 = 3
+pub const PHASE_OVER: u32 = 4
 
 // What happened during the last tick, as bits, for sound and effects.
 pub const EVENT_DROP: u32 = 1
 pub const EVENT_CAUGHT: u32 = 2
 pub const EVENT_CLEARED: u32 = 4
-
-/// Something that walks from the center of `tile` towards its neighbor in `dir`.
-@derive(Copy)
-@repr(C)
-pub struct Walker {
-    tile: u32
-    dir: u32
-    progress: u32
-    moving: u32
-}
-
-@derive(Copy)
-@repr(C)
-pub struct Ghost {
-    body: Walker
-    /// 1 while the Sniffer is on a trail.
-    tracking: u32
-    post: u32
-    patience: u32
-}
+pub const EVENT_MOON: u32 = 8
+pub const EVENT_BITE: u32 = 16
+pub const EVENT_EXTRA_LIFE: u32 = 32
+pub const EVENT_MOON_ENDING: u32 = 64
+pub const EVENT_OVER: u32 = 128
 
 @repr(C)
 pub struct Game {
     maze: Maze
     scent: [u8; 567]
+    /// Steps from every tile to the middle of the crypt, for bitten ghosts.
+    way_home: [u32; 567]
     tick: u32
     phase: u32
     timer: u32
     night: u32
+    difficulty: u32
     events: u32
+    score: u32
+    lives: u32
     hunger: u32
     drops_left: u32
     want: u32
     last_scented: u32
+    /// Ticks left of the blood moon; 0 when there is none.
+    moon: u32
+    bites: u32
+    chasing: u32
+    mode_timer: u32
     vampire: Walker
-    sniffer: Ghost
-}
-
-pub fn new_walker(tile: u32, dir: u32) -> Walker { Walker { tile, dir, progress: 0, moving: 0 } }
-
-/// Moves a walker and says whether it reached the center of a new tile.
-pub fn Walker.advance(mut w: Walker, speed: u32) -> bool {
-    w.progress += speed
-    if w.progress < tuning.UNIT { return false }
-    w.progress -= tuning.UNIT
-    w.tile = neighbor(w.tile, w.dir)
-    true
-}
-
-pub fn Walker.turn_back(mut w: Walker) {
-    if w.progress > 0 {
-        w.tile = neighbor(w.tile, w.dir)
-        w.progress = tuning.UNIT - w.progress
-    }
-    w.dir = opposite(w.dir)
-}
-
-/// Position in sub-units.
-pub fn Walker.position(w: Walker) -> (u32, u32) {
-    let x = (w.tile % COLS) * tuning.UNIT
-    let y = (w.tile / COLS) * tuning.UNIT
-    if w.dir == UP {
-        (x, y - w.progress)
-    } else if w.dir == RIGHT {
-        (x + w.progress, y)
-    } else if w.dir == DOWN {
-        (x, y + w.progress)
-    } else {
-        // Leaving through the left edge: count from the right one.
-        ((x + COLS * tuning.UNIT - w.progress) % (COLS * tuning.UNIT), y)
-    }
-}
-
-pub fn difference(a: u32, b: u32) -> u32 { if a > b { a - b } else { b - a } }
-
-/// Sub-units between two walkers, both axes added, across the secret passage if shorter.
-pub fn distance(a: Walker, b: Walker) -> u32 {
-    let (ax, ay) = a.position()
-    let (bx, by) = b.position()
-    let dx = difference(ax, bx)
-    let span = COLS * tuning.UNIT
-    let around = if dx > span { dx } else { span - dx }
-    std.num.min(dx, around) + difference(ay, by)
+    ghosts: [Ghost; 4]
 }
 
 pub fn new_game(night: u32) -> Game {
     let maze = fixed_maze()
-    let drops_left = count_drops(maze)
-    Game {
+    let g = Game {
         maze,
         scent: [0; 567],
+        way_home: [0; 567],
         tick: 0,
         phase: PHASE_READY,
-        timer: tuning.READY_TICKS,
+        timer: 0,
         night,
+        difficulty: 0,
         events: 0,
-        hunger: tuning.HUNGER_START,
-        drops_left,
+        score: 0,
+        lives: tuning.LIVES,
+        hunger: 0,
+        drops_left: 0,
         want: LEFT,
         last_scented: VAMPIRE_START,
+        moon: 0,
+        bites: 0,
+        chasing: 0,
+        mode_timer: 0,
         vampire: new_walker(VAMPIRE_START, LEFT),
-        sniffer: new_sniffer(),
+        ghosts: new_ghosts(0),
     }
+    g.begin_night(night)
+    g
+}
+
+/// A fresh castle. Score and lives carry over.
+pub fn Game.begin_night(mut g: Game, night: u32) {
+    g.night = night
+    g.difficulty = std.num.min(night - 1, tuning.DIFFICULTY_MAX)
+    g.maze = fixed_maze()
+    g.drops_left = count_drops(g.maze)
+    g.way_home = walk_distances(g.maze, CRYPT_CENTER, true)
+    g.regroup()
 }
 
 /// Everyone back to the start. Eaten drops stay eaten and the trail is gone.
@@ -123,7 +91,11 @@ pub fn Game.regroup(mut g: Game) {
     g.want = LEFT
     g.last_scented = VAMPIRE_START
     g.vampire = new_walker(VAMPIRE_START, LEFT)
-    g.sniffer = new_sniffer()
+    g.ghosts = new_ghosts(g.difficulty)
+    g.moon = 0
+    g.bites = 0
+    g.chasing = 0
+    g.mode_timer = scatter_ticks(g.difficulty)
     g.phase = PHASE_READY
     g.timer = tuning.READY_TICKS
 }
@@ -131,6 +103,7 @@ pub fn Game.regroup(mut g: Game) {
 /// Runs one tick. `input` is 0 for nothing new, or a direction plus one.
 pub fn Game.step(mut g: Game, input: u32) {
     g.events = 0
+    if g.phase == PHASE_OVER { return }
     g.tick += 1
     if input >= 1 && input <= 4 { g.want = input - 1 }
     if g.phase == PHASE_PLAYING {
@@ -144,11 +117,14 @@ pub fn Game.step(mut g: Game, input: u32) {
     if g.phase == PHASE_READY {
         g.phase = PHASE_PLAYING
     } else if g.phase == PHASE_CAUGHT {
-        g.regroup()
-    } else if g.phase == PHASE_CLEARED {
-        let tick = g.tick
-        g = new_game(g.night + 1)
-        g.tick = tick
+        if g.lives == 0 {
+            g.phase = PHASE_OVER
+            g.events |= EVENT_OVER
+        } else {
+            g.regroup()
+        }
+    } else {
+        g.begin_night(g.night + 1)
     }
 }
 
@@ -157,16 +133,62 @@ pub fn Game.play(mut g: Game) {
     if g.tick % tuning.SCENT_DECAY_PERIOD == 0 { g.fade_scent() }
     g.move_vampire()
     if g.drops_left == 0 {
-        g.phase = PHASE_CLEARED
-        g.timer = tuning.CLEARED_TICKS
-        g.events |= EVENT_CLEARED
+        g.pause_as(PHASE_CLEARED, tuning.CLEARED_TICKS, EVENT_CLEARED)
         return
     }
-    g.move_sniffer()
-    if distance(g.vampire, g.sniffer.body) < tuning.TOUCH_DISTANCE {
-        g.phase = PHASE_CAUGHT
-        g.timer = tuning.CAUGHT_TICKS
-        g.events |= EVENT_CAUGHT
+    g.keep_time()
+    for i in 0..4u32 { g.move_ghost(i) }
+    g.touch_ghosts()
+}
+
+priv fn Game.pause_as(mut g: Game, phase: u32, ticks: u32, event: u32) {
+    g.phase = phase
+    g.timer = ticks
+    g.events |= event
+}
+
+/// The blood moon wanes, or else scatter and chase take turns.
+pub fn Game.keep_time(mut g: Game) {
+    if g.moon > 0 {
+        g.moon -= 1
+        if g.moon == tuning.MOON_WARNING_TICKS { g.events |= EVENT_MOON_ENDING }
+        if g.moon == 0 { g.calm_ghosts() }
+        return
+    }
+    if g.mode_timer > 0 {
+        g.mode_timer -= 1
+        return
+    }
+    g.chasing = 1 - g.chasing
+    g.mode_timer = if g.chasing == 1 { chase_ticks(g.difficulty) } else { scatter_ticks(g.difficulty) }
+    g.turn_ghosts_back()
+}
+
+pub fn Game.touch_ghosts(mut g: Game) {
+    for i in 0..4u32 {
+        let ghost = g.ghosts[i]
+        let out = ghost.state == GHOST_ROAMING || ghost.state == GHOST_LEAVING
+        if out && distance(g.vampire, ghost.body) < tuning.TOUCH_DISTANCE {
+            if ghost.scared == 0 {
+                g.lives -= 1
+                g.pause_as(PHASE_CAUGHT, tuning.CAUGHT_TICKS, EVENT_CAUGHT)
+                return
+            }
+            g.add_score(tuning.SCORE_GHOST << g.bites)
+            g.bites += 1
+            g.events |= EVENT_BITE
+            g.ghosts[i].scared = 0
+            g.ghosts[i].state = GHOST_BITTEN
+        }
+    }
+}
+
+pub fn Game.add_score(mut g: Game, points: u32) {
+    let before = g.score
+    g.score += points
+    if before < tuning.EXTRA_LIFE_SCORE && g.score >= tuning.EXTRA_LIFE_SCORE {
+        g.lives += 1
+        g.events |= EVENT_EXTRA_LIFE
     }
 }
 
@@ -198,15 +220,30 @@ pub fn Game.move_vampire(mut g: Game) {
 /// The vampire reaches a tile: eat first, then bleed.
 pub fn Game.arrive(mut g: Game) {
     let tile = g.vampire.tile
-    if g.maze.drops[tile] != NO_DROP {
+    let found = g.maze.drops[tile]
+    if found != NO_DROP {
         g.maze.drops[tile] = NO_DROP
         g.drops_left -= 1
-        g.hunger -= std.num.min(g.hunger, tuning.HUNGER_PER_DROP)
-        g.events |= EVENT_DROP
+        if found == MOON { g.raise_moon() } else { g.eat_drop() }
     }
     // Wiggling around one center is not crossing it again.
     if tile == g.last_scented { return }
     g.last_scented = tile
     let left = tuning.SCENT_BASE + g.hunger * tuning.SCENT_FROM_HUNGER / tuning.HUNGER_MAX
     g.scent[tile] = std.num.min(g.scent[tile].to_u32() + left, tuning.SCENT_MAX).to_u8()
+}
+
+priv fn Game.eat_drop(mut g: Game) {
+    g.hunger -= std.num.min(g.hunger, tuning.HUNGER_PER_DROP)
+    g.events |= EVENT_DROP
+    g.add_score(tuning.SCORE_DROP)
+}
+
+priv fn Game.raise_moon(mut g: Game) {
+    g.hunger -= std.num.min(g.hunger, tuning.HUNGER_PER_MOON)
+    g.events |= EVENT_MOON
+    g.add_score(tuning.SCORE_MOON)
+    g.moon = moon_ticks(g.difficulty)
+    g.bites = 0
+    g.scare_ghosts()
 }

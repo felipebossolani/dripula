@@ -44,6 +44,95 @@ const SNIFFER = [
   "t...T...T.......",
 ];
 
+const AMBUSHER_COLORS = { T: "#e3cf62", t: "#ab9438", E: "#10131f", W: "#ffffff" };
+
+// Tall and thin, claws up.
+const AMBUSHER_HALF = [
+  ".......T",
+  "......TT",
+  ".....TTT",
+  ".T...TEE",
+  ".T...TEE",
+  "TT..TTWE",
+  ".TT.TTEE",
+  "..TTTTTE",
+  "...TTTTT",
+  "....TTTT",
+  "....TtTT",
+  "....TtTT",
+  ".....tTT",
+  ".....TTT",
+  "......TT",
+  ".......T",
+];
+
+const WARDEN_COLORS = { T: "#b4c6d8", t: "#72869e", E: "#10131f", W: "#ffffff" };
+
+// Wide and square, with a horned helmet.
+const WARDEN_HALF = [
+  "T.......",
+  "TT......",
+  "TT..TTTT",
+  ".TTTTTTT",
+  ".TTTTTTT",
+  ".Ttttttt",
+  ".TtEEEEt",
+  ".TtEWWEt",
+  ".Ttttttt",
+  "TTTTTTTT",
+  "TTTTTTTT",
+  "TtTTTTTt",
+  "TtTTTTTt",
+  "TTTTTTTT",
+  "TTT.TTT.",
+  "TT..TT..",
+];
+
+const COWARD_COLORS = { T: "#d8c3a0", t: "#a58d66", E: "#10131f", W: "#ffffff" };
+
+// Small and round, hands on its cheeks.
+const COWARD_HALF = [
+  "........",
+  "........",
+  "........",
+  "........",
+  ".....TTT",
+  "...TTTTT",
+  "..TTTWWT",
+  "..TTWWET",
+  "..TTWWET",
+  ".ttTTWTT",
+  ".ttTTTTE",
+  ".ttTTTEE",
+  "..tTTTTE",
+  "..TTTTTT",
+  "..T.TT.T",
+  "........",
+];
+
+// What every ghost turns into under a blood moon, and just before it ends.
+const SCARED = { T: "#4a5a86", t: "#364469" };
+const CALMING = { T: "#8794ba", t: "#62709a" };
+
+const EYES = [
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "...WWW....WWW...",
+  "..WWWWW..WWWWW..",
+  "..WWEEW..WWEEW..",
+  "..WWEEW..WWEEW..",
+  "...WWW....WWW...",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+];
+
 const LOGO = {
   D: ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
   R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
@@ -81,9 +170,18 @@ function sprite(rows, colors, outline) {
 }
 
 export function createSprites() {
+  const ghost = (rows, colors) => ({
+    normal: sprite(rows, colors, "#0a0c14"),
+    scared: sprite(rows, { ...colors, ...SCARED }, "#c3cff2"),
+    calming: sprite(rows, { ...colors, ...CALMING }, "#ffffff"),
+  });
   return {
     vampire: sprite(mirror(VAMPIRE_HALF), VAMPIRE_COLORS, "#d9d0ff"),
-    sniffer: sprite(SNIFFER, SNIFFER_COLORS, "#0a0c14"),
+    sniffer: ghost(SNIFFER, SNIFFER_COLORS),
+    ambusher: ghost(mirror(AMBUSHER_HALF), AMBUSHER_COLORS),
+    warden: ghost(mirror(WARDEN_HALF), WARDEN_COLORS),
+    coward: ghost(mirror(COWARD_HALF), COWARD_COLORS),
+    eyes: sprite(EYES, { W: "#ffffff", E: "#10131f" }, "#0a0c14"),
   };
 }
 
@@ -108,4 +206,11 @@ export function drawLogo(target) {
     }
     left += rows[0].length + 1;
   });
+}
+
+export function drawLifeIcon(target) {
+  const image = createSprites().vampire;
+  target.width = image.width;
+  target.height = image.height;
+  target.getContext("2d").drawImage(image, 0, 0);
 }

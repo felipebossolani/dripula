@@ -33,17 +33,17 @@ body {
 
 #hud {
   width: min(100%, 560px);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
+  display: grid;
+  gap: 4px;
+  padding: 6px 12px;
   font-size: 14px;
   color: var(--muted);
 }
 #hud b { color: var(--text); font-variant-numeric: tabular-nums; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .stat { white-space: nowrap; }
-.hunger { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lives { display: flex; align-items: center; gap: 6px; }
+#life-icon { width: 20px; height: 20px; image-rendering: pixelated; }
 .bar { flex: 1; height: 10px; min-width: 32px; border: 1px solid var(--stone-light); background: var(--stone); }
 .bar i { display: block; height: 100%; width: 0; background: var(--bone); }
 
@@ -86,11 +86,13 @@ body {
 }
 body[data-screen="title"] #screen-title,
 body[data-screen="paused"] #screen-paused,
+body[data-screen="over"] #screen-over,
 body[data-screen="error"] #screen-error { display: flex; }
 
 h1 { line-height: 0; }
 h2 { font-size: 24px; color: var(--bone); }
 .logo { width: min(78vw, 420px); image-rendering: pixelated; }
+.big { font-size: 22px; font-weight: 700; }
 .tagline { max-width: 34ch; color: var(--bone); }
 .howto { list-style: none; padding: 0; max-width: 40ch; display: grid; gap: 8px; font-size: 14px; color: var(--muted); }
 

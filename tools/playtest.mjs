@@ -1,18 +1,20 @@
-// Plays in headless Chrome with real key presses and leaves screenshots in tests/out/.
-import { mkdirSync } from "node:fs";
+// Plays in headless Chrome and leaves screenshots in tests/out/. A bot presses real keys; to
+// reach rare moments quickly, the same bot also fast-forwards the simulation inside the page.
+import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { openBrowser, sleep } from "../tests/browser.mjs";
 import { botInput } from "./bot.mjs";
 import { serve } from "./serve.mjs";
 
 const OUT = fileURLToPath(new URL("../tests/out/", import.meta.url));
+const BOT = readFileSync(new URL("./bot.mjs", import.meta.url), "utf8");
 const KEYS = ["", "ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"];
 const SIZES = [[1280, 720, false], [390, 844, true]];
 const LANGUAGE = process.argv[2] ?? "en";
-const SECONDS = Number(process.argv[3] ?? 10);
 
 mkdirSync(OUT, { recursive: true });
 const server = await serve(0);
+const origin = `http://localhost:${server.address().port}`;
 
 const STATE = `(() => {
   const view = dripula.game.view();
@@ -20,33 +22,63 @@ const STATE = `(() => {
   return { view, tiles: [...tiles], drops: [...drops] };
 })()`;
 
+async function installBot(page) {
+  const source = JSON.stringify(BOT.replace("../web/js/engine.js", `${origin}/js/engine.js`));
+  await page.evaluate(`(async () => {
+    const { botInput } = await import(URL.createObjectURL(new Blob([${source}], { type: "text/javascript" })));
+    window.forward = (until, limit = 60000) => {
+      let tile = -1;
+      for (let i = 0; i < limit; i++) {
+        const view = dripula.game.view();
+        if (until(view)) return true;
+        const think = view.phase === 1 && (view.vampireTile !== tile || !view.vampireMoving);
+        tile = view.vampireTile;
+        dripula.step(think ? botInput(view, dripula.game.board()) : 0);
+      }
+      return false;
+    };
+  })()`);
+}
+
+async function playWithKeys(page, seconds) {
+  const end = Date.now() + seconds * 1000;
+  while (Date.now() < end) {
+    const { view, tiles, drops } = await page.evaluate(STATE);
+    const input = botInput(view, { tiles, drops });
+    if (input) await page.key(KEYS[input]);
+    await sleep(25);
+  }
+}
+
 async function play([width, height, mobile]) {
   // One browser each: Chrome stops animating pages in the background.
   const browser = await openBrowser();
   const page = await browser.newPage(width, height, { mobile });
-  const shot = (name) => page.screenshot(`${OUT}${name}-${width}.png`);
-  await page.goto(`http://localhost:${server.address().port}/?lang=${LANGUAGE}`);
-  await sleep(200);
+  const shot = async (name) => {
+    await sleep(120);
+    await page.screenshot(`${OUT}${name}-${width}.png`);
+  };
+  const reached = {};
+  const forward = async (name, until) => { reached[name] = await page.evaluate(`forward(${until})`); };
+  await page.goto(`${origin}/?lang=${LANGUAGE}`);
+  await installBot(page);
   await shot("title");
   await page.evaluate(`document.getElementById("start").click()`);
-  const end = Date.now() + SECONDS * 1000;
-  let half = false;
-  while (Date.now() < end) {
-    const { view, tiles, drops } = await page.evaluate(STATE);
-    const input = botInput(view, { tiles, drops }, [view.snifferTile]);
-    if (input) await page.key(KEYS[input]);
-    if (!half && Date.now() > end - SECONDS * 500) {
-      half = true;
-      await shot("play-early");
-    }
-    await sleep(25);
-  }
+  await playWithKeys(page, 6);
   await shot("play");
-  const { view } = await page.evaluate(STATE);
   await page.key("KeyP");
-  await sleep(100);
   await shot("paused");
-  console.log(width, JSON.stringify(view), "errors:", page.errors);
+  await page.key("KeyP");
+  await forward("moon", "(v) => v.moon > 300 && v.moon < 400");
+  await shot("moon");
+  await forward("ending", "(v) => v.moon > 40 && v.moon < 110");
+  await shot("ending");
+  await forward("hungry", "(v) => v.hunger > 700 && v.moon === 0 && v.phase === 1");
+  await shot("hungry");
+  await forward("over", "(v) => v.phase === 4");
+  await page.waitFor(`document.body.dataset.screen === "over"`, 5000).catch(() => {});
+  await shot("over");
+  console.log(width, "reached", JSON.stringify(reached), "errors", page.errors);
   await browser.close();
 }
 

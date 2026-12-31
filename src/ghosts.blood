@@ -1,21 +1,221 @@
 /// How ghosts choose where to go. A ghost decides at the center of a tile and never turns back
-/// on its own.
+/// on its own: only a mode change does that.
 namespace dripula
 
-/// One post per corner of the castle; the Sniffer walks between them when there is no scent.
-const PATROL_POSTS: [u32; 4] = [22, 544, 40, 526]
+pub const SNIFFER: u32 = 0
+pub const AMBUSHER: u32 = 1
+pub const WARDEN: u32 = 2
+pub const COWARD: u32 = 3
 
-pub fn new_sniffer() -> Ghost {
-    let body = new_walker(CRYPT_EXIT, LEFT)
-    body.moving = 1
-    Ghost { body, tracking: 0, post: 0, patience: tuning.PATROL_PATIENCE }
+pub const GHOST_WAITING: u32 = 0
+pub const GHOST_LEAVING: u32 = 1
+pub const GHOST_ROAMING: u32 = 2
+/// Bitten, on its way back to the crypt.
+pub const GHOST_BITTEN: u32 = 3
+
+/// The corners of the castle. Each ghost scatters to the one at its index; the Sniffer walks
+/// from one to the next.
+const CORNERS: [u32; 4] = [22, 40, 544, 526]
+
+@derive(Copy)
+@repr(C)
+pub struct Ghost {
+    body: Walker
+    state: u32
+    scared: u32
+    /// Ticks left inside the crypt.
+    wait: u32
+    /// Sniffer only: 1 while on a trail, and where it patrols.
+    tracking: u32
+    post: u32
+    patience: u32
 }
 
-/// Squared straight-line distance in tiles.
-pub fn tile_distance(a: u32, b: u32) -> u32 {
-    let dx = difference(a % COLS, b % COLS)
-    let dy = difference(a / COLS, b / COLS)
-    dx * dx + dy * dy
+/// The Sniffer starts outside; the others wait in the crypt and leave one by one.
+pub fn new_ghosts(difficulty: u32) -> [Ghost; 4] {
+    let gap = release_gap(difficulty)
+    let sniffer = new_ghost(CRYPT_EXIT, LEFT, 0)
+    sniffer.state = GHOST_ROAMING
+    [
+        sniffer,
+        new_ghost(CRYPT_CENTER, UP, gap / 4),
+        new_ghost(CRYPT_CENTER - 1, RIGHT, gap),
+        new_ghost(CRYPT_CENTER + 1, LEFT, gap * 2),
+    ]
+}
+
+priv fn new_ghost(tile: u32, dir: u32, wait: u32) -> Ghost {
+    Ghost {
+        body: new_walker(tile, dir),
+        state: GHOST_WAITING,
+        scared: 0,
+        wait,
+        tracking: 0,
+        post: 0,
+        patience: tuning.PATROL_PATIENCE,
+    }
+}
+
+pub fn Game.scare_ghosts(mut g: Game) {
+    for i in 0..4u32 {
+        if g.ghosts[i].state != GHOST_BITTEN { g.ghosts[i].scared = 1 }
+    }
+    g.turn_ghosts_back()
+}
+
+pub fn Game.calm_ghosts(mut g: Game) {
+    for i in 0..4u32 { g.ghosts[i].scared = 0 }
+}
+
+pub fn Game.turn_ghosts_back(mut g: Game) {
+    for i in 0..4u32 {
+        if g.ghosts[i].state == GHOST_ROAMING { g.ghosts[i].body.turn_back() }
+    }
+}
+
+pub fn Game.move_ghost(mut g: Game, i: u32) {
+    let ghost = g.ghosts[i]
+    if ghost.state == GHOST_WAITING {
+        if ghost.wait > 0 {
+            g.ghosts[i].wait -= 1
+        } else {
+            g.ghosts[i].state = GHOST_LEAVING
+            g.ghosts[i].body.dir = way_out(ghost.body.tile)
+        }
+    } else if ghost.state == GHOST_LEAVING {
+        if g.ghosts[i].body.advance(tuning.CRYPT_SPEED) { g.leave_crypt(i) }
+    } else if ghost.state == GHOST_BITTEN {
+        if g.ghosts[i].body.advance(tuning.EATEN_SPEED) { g.return_to_crypt(i) }
+    } else {
+        let speed = if ghost.scared == 1 { tuning.FLEE_SPEED } else { ghost_speed(g.difficulty) }
+        if g.ghosts[i].body.advance(speed) { g.roam(i) }
+    }
+}
+
+/// From inside the crypt: to the middle, then up through the door.
+priv fn way_out(tile: u32) -> u32 {
+    if tile == CRYPT_CENTER - 1 {
+        RIGHT
+    } else if tile == CRYPT_CENTER + 1 {
+        LEFT
+    } else {
+        UP
+    }
+}
+
+priv fn Game.leave_crypt(mut g: Game, i: u32) {
+    if g.ghosts[i].body.tile == CRYPT_EXIT {
+        g.ghosts[i].state = GHOST_ROAMING
+        g.roam(i)
+    } else {
+        g.ghosts[i].body.dir = way_out(g.ghosts[i].body.tile)
+    }
+}
+
+priv fn Game.return_to_crypt(mut g: Game, i: u32) {
+    let tile = g.ghosts[i].body.tile
+    if tile == CRYPT_CENTER {
+        g.ghosts[i] = new_ghost(CRYPT_CENTER, UP, tuning.RESPAWN_TICKS)
+        return
+    }
+    for dir in 0..4u32 {
+        if g.way_home[neighbor(tile, dir)] < g.way_home[tile] {
+            g.ghosts[i].body.dir = dir
+            return
+        }
+    }
+}
+
+/// One decision at the center of a tile.
+priv fn Game.roam(mut g: Game, i: u32) {
+    let body = g.ghosts[i].body
+    if g.ghosts[i].scared == 1 {
+        g.ghosts[i].body.dir = g.away_from(body, g.vampire.tile)
+    } else if i == SNIFFER {
+        g.sniff_around()
+    } else {
+        let target = if g.chasing == 0 { CORNERS[i] } else { g.hunt_target(i) }
+        g.ghosts[i].body.dir = g.toward(body, target)
+    }
+}
+
+/// Where a ghost other than the Sniffer wants to be while chasing.
+pub fn Game.hunt_target(g: Game, i: u32) -> u32 {
+    let prey = g.vampire.tile
+    if i == AMBUSHER {
+        ahead_of(g.vampire, tuning.AMBUSH_TILES)
+    } else if i == WARDEN {
+        let treasure = largest_cluster(g.maze)
+        let radius = tuning.WARDEN_RADIUS
+        if tile_distance(prey, treasure) <= radius * radius { prey } else { treasure }
+    } else {
+        let radius = tuning.COWARD_RADIUS
+        if tile_distance(prey, g.ghosts[i].body.tile) > radius * radius { prey } else { CORNERS[i] }
+    }
+}
+
+/// The tile `count` steps in front of a walker, stopping at the edge of the castle.
+pub fn ahead_of(w: Walker, count: u32) -> u32 {
+    let x = w.tile % COLS
+    let y = w.tile / COLS
+    if w.dir == UP {
+        tile_at(x, y - std.num.min(y, count))
+    } else if w.dir == RIGHT {
+        tile_at(std.num.min(x + count, COLS - 1), y)
+    } else if w.dir == DOWN {
+        tile_at(x, std.num.min(y + count, ROWS - 1))
+    } else {
+        tile_at(x - std.num.min(x, count), y)
+    }
+}
+
+/// The middle of the largest group of touching drops: the member closest to the group's average.
+pub fn largest_cluster(maze: Maze) -> u32 {
+    let group: [u32; 567] = [0; 567]
+    let queue: [u32; 567] = [0; 567]
+    let best_group: u32 = 0
+    let best_size: u32 = 0
+    let best_middle: u32 = CRYPT_EXIT
+    let groups: u32 = 0
+    for start in 0..TILES {
+        if maze.drops[start] != NO_DROP && group[start] == 0 {
+            groups += 1
+            let head: u32 = 0
+            let tail: u32 = 1
+            let sum_x: u32 = 0
+            let sum_y: u32 = 0
+            queue[0] = start
+            group[start] = groups
+            while head < tail {
+                let tile = queue[head]
+                head += 1
+                sum_x += tile % COLS
+                sum_y += tile / COLS
+                for dir in 0..4u32 {
+                    let next = neighbor(tile, dir)
+                    if maze.drops[next] != NO_DROP && group[next] == 0 {
+                        group[next] = groups
+                        queue[tail] = next
+                        tail += 1
+                    }
+                }
+            }
+            if tail > best_size {
+                best_size = tail
+                best_group = groups
+                best_middle = tile_at(sum_x / tail, sum_y / tail)
+            }
+        }
+    }
+    let best = best_middle
+    let best_distance = std.u32.MAX
+    for i in 0..TILES {
+        if best_group > 0 && group[i] == best_group && tile_distance(i, best_middle) < best_distance {
+            best = i
+            best_distance = tile_distance(i, best_middle)
+        }
+    }
+    best
 }
 
 /// The exit closest to `target`. Ties go to the first direction in the fixed order.
@@ -27,6 +227,23 @@ pub fn Game.toward(g: Game, body: Walker, target: u32) -> u32 {
         if dir != opposite(body.dir) && g.is_floor(next) {
             let d = tile_distance(next, target)
             if d < best_distance {
+                best = dir
+                best_distance = d
+            }
+        }
+    }
+    best
+}
+
+/// The exit farthest from `threat`, with the same tie order.
+pub fn Game.away_from(g: Game, body: Walker, threat: u32) -> u32 {
+    let best = opposite(body.dir)
+    let best_distance: u32 = 0
+    for dir in 0..4u32 {
+        let next = neighbor(body.tile, dir)
+        if dir != opposite(body.dir) && g.is_floor(next) {
+            let d = tile_distance(next, threat) + 1
+            if d > best_distance {
                 best = dir
                 best_distance = d
             }
@@ -55,26 +272,28 @@ pub fn sniff(scent: u8) -> u8 {
     (now - std.num.min(now, std.num.max(now / 2, tuning.SNIFF_MIN))).to_u8()
 }
 
-pub fn Game.move_sniffer(mut g: Game) {
-    if !g.sniffer.body.advance(tuning.GHOST_SPEED) { return }
-    let tile = g.sniffer.body.tile
-    g.scent[tile] = sniff(g.scent[tile])
-    if g.strongest_scent(g.sniffer.body) is .Some(dir) {
-        g.sniffer.tracking = 1
-        g.sniffer.body.dir = dir
+/// The Sniffer's turn: eat scent, then follow the strongest, then patrol.
+pub fn Game.sniff_around(mut g: Game) {
+    let body = g.ghosts[SNIFFER].body
+    g.scent[body.tile] = sniff(g.scent[body.tile])
+    if g.chasing == 1 && g.strongest_scent(body) is .Some(dir) {
+        g.ghosts[SNIFFER].tracking = 1
+        g.ghosts[SNIFFER].body.dir = dir
         return
     }
-    g.sniffer.tracking = 0
+    g.ghosts[SNIFFER].tracking = 0
     g.patrol()
 }
 
-pub fn Game.patrol(mut g: Game) {
-    let near = tile_distance(g.sniffer.body.tile, PATROL_POSTS[g.sniffer.post]) <= 4
-    if near || g.sniffer.patience == 0 {
-        g.sniffer.post = (g.sniffer.post + 1) % 4
-        g.sniffer.patience = tuning.PATROL_PATIENCE
+priv fn Game.patrol(mut g: Game) {
+    let ghost = g.ghosts[SNIFFER]
+    let near = tile_distance(ghost.body.tile, CORNERS[ghost.post]) <= 4
+    if near || ghost.patience == 0 {
+        ghost.post = (ghost.post + 1) % 4
+        ghost.patience = tuning.PATROL_PATIENCE
     } else {
-        g.sniffer.patience -= 1
+        ghost.patience -= 1
     }
-    g.sniffer.body.dir = g.toward(g.sniffer.body, PATROL_POSTS[g.sniffer.post])
+    ghost.body.dir = g.toward(ghost.body, CORNERS[ghost.post])
+    g.ghosts[SNIFFER] = ghost
 }

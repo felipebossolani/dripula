@@ -1,8 +1,8 @@
-import { loadEngine, PHASE } from "./engine.js";
+import { EVENT, loadEngine, PHASE } from "./engine.js";
 import { formatNumber, initI18n, t } from "./i18n.js";
 import { createInput } from "./input.js";
 import { createRenderer, fitBoard } from "./render.js";
-import { drawLogo } from "./sprites.js";
+import { drawLifeIcon, drawLogo } from "./sprites.js";
 
 const TICK_MS = 1000 / 60;
 const HUNGER_MAX = 1000;
@@ -19,6 +19,7 @@ const screen = () => document.body.dataset.screen;
 async function boot() {
   await initI18n();
   for (const logo of document.querySelectorAll(".logo")) drawLogo(logo);
+  drawLifeIcon($("life-icon"));
 
   const engine = await loadEngine();
   const game = engine.newGame();
@@ -52,13 +53,36 @@ async function boot() {
 
   $("start").addEventListener("click", play);
   $("resume").addEventListener("click", resume);
-  $("quit").addEventListener("click", () => {
-    setScreen("title");
-    $("start").focus();
-  });
+  $("again").addEventListener("click", play);
+  for (const button of document.querySelectorAll(".to-title")) {
+    button.addEventListener("click", () => {
+      setScreen("title");
+      $("start").focus();
+    });
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && screen() === "playing") togglePause();
   });
+
+  function tick(now, direction) {
+    const before = game.view();
+    game.step(direction);
+    const after = game.view();
+    if (after.events & EVENT.BITE) {
+      // Bites are worth multiples of 200; a drop eaten in the same tick is not part of it.
+      const points = after.score - before.score;
+      renderer.popup(after.vampireTile, formatNumber(points - (points % 200)), now);
+    }
+    if (after.events & EVENT.EXTRA_LIFE) renderer.popup(after.vampireTile, t("popup.extra_life"), now);
+    if (after.events & EVENT.OVER) gameOver(after);
+  }
+
+  function gameOver(view) {
+    setText("over-score", t("over.score", { score: formatNumber(view.score) }));
+    setText("over-nights", t("over.nights", { nights: formatNumber(view.night - 1) }));
+    setScreen("over");
+    $("again").focus();
+  }
 
   let last = performance.now();
   let owed = 0;
@@ -68,7 +92,7 @@ async function boot() {
     last = now;
     while (owed >= TICK_MS) {
       owed -= TICK_MS;
-      if (screen() === "playing") game.step(input.take());
+      if (screen() === "playing") tick(now, input.take());
     }
     const view = game.view();
     renderer.draw(view, game.board(), now);
@@ -80,12 +104,13 @@ async function boot() {
   resize();
   requestAnimationFrame(frame);
   // For the headless playtest; the page itself never reads it.
-  window.dripula = { game };
+  window.dripula = { game, step: (direction) => tick(performance.now(), direction) };
 }
 
 function updateHud(view) {
   setText("hud-night", formatNumber(view.night));
-  setText("hud-drops", formatNumber(view.dropsLeft));
+  setText("hud-score", formatNumber(view.score));
+  setText("hud-lives", formatNumber(view.lives));
   const hunger = Math.round((view.hunger / HUNGER_MAX) * 100);
   $("hud-hunger-fill").style.width = `${hunger}%`;
   $("hud-hunger").setAttribute("aria-valuenow", hunger);

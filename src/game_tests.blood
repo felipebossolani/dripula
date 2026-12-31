@@ -3,8 +3,14 @@ namespace dripula
 priv fn playing() -> Game {
     let g = new_game(1)
     g.phase = PHASE_PLAYING
+    g.chasing = 1
+    g.mode_timer = 1000000
     g
 }
+
+/// Moves the Sniffer alone.
+priv fn walk_sniffer(mut g: Game) { g.move_ghost(SNIFFER) }
+
 
 /// A repeatable stream of inputs that changes direction every few ticks.
 priv fn scripted_input(seed: u32, tick: u32) -> u32 {
@@ -45,7 +51,8 @@ test "same inputs give the same final state" (seed: u64) {
     assert a.tick == b.tick && a.phase == b.phase && a.hunger == b.hunger
     assert a.drops_left == b.drops_left
     assert distance(a.vampire, b.vampire) == 0
-    assert distance(a.sniffer.body, b.sniffer.body) == 0
+    assert a.score == b.score && a.lives == b.lives
+    for i in 0..4u32 { assert distance(a.ghosts[i].body, b.ghosts[i].body) == 0 }
     assert same_tiles(a.scent, b.scent)
     assert same_tiles(a.maze.drops, b.maze.drops)
 }
@@ -113,11 +120,11 @@ test "being caught keeps eaten drops and clears the trail" {
     g.drops_left -= 1
     let left = g.drops_left
     g.scent[tile_at(1, 1)] = 200
-    g.vampire.tile = g.sniffer.body.tile
+    g.vampire.tile = g.ghosts[SNIFFER].body.tile
     g.step(0)
     assert g.phase == PHASE_CAUGHT
     for _ in 0..tuning.CAUGHT_TICKS + 1 { g.step(0) }
-    assert g.phase == PHASE_READY
+    assert g.phase == PHASE_READY && g.lives == tuning.LIVES - 1
     assert g.drops_left == left && scent_total(g) == 0
     assert g.vampire.tile == VAMPIRE_START
 }
@@ -125,13 +132,13 @@ test "being caught keeps eaten drops and clears the trail" {
 test "the sniffer takes the strongest neighbor and eats part of it" {
     let g = playing()
     // At (5, 5) with a wall to nowhere: left, right, up and down are open.
-    g.sniffer.body.tile = tile_at(5, 5)
-    g.sniffer.body.dir = LEFT
+    g.ghosts[SNIFFER].body.tile = tile_at(5, 5)
+    g.ghosts[SNIFFER].body.dir = LEFT
     g.scent[tile_at(5, 4)] = 90
     g.scent[tile_at(4, 5)] = 120
-    assert (g.strongest_scent(g.sniffer.body) ?? 9) == LEFT
+    assert (g.strongest_scent(g.ghosts[SNIFFER].body) ?? 9) == LEFT
     g.scent[tile_at(5, 4)] = 120
-    assert (g.strongest_scent(g.sniffer.body) ?? 9) == UP
+    assert (g.strongest_scent(g.ghosts[SNIFFER].body) ?? 9) == UP
     assert sniff(120) == 60 && sniff(17) == 1 && sniff(3) == 0
 }
 
@@ -147,10 +154,10 @@ test "the sniffer never follows a trail forever" (seed: u64) {
     let followed: u32 = 0
     let quiet: u32 = 0
     for _ in 0..400000u32 {
-        let tile = g.sniffer.body.tile
-        g.move_sniffer()
-        if g.sniffer.body.tile != tile {
-            if g.sniffer.tracking == 1 {
+        let tile = g.ghosts[SNIFFER].body.tile
+        walk_sniffer(mut g)
+        if g.ghosts[SNIFFER].body.tile != tile {
+            if g.ghosts[SNIFFER].tracking == 1 {
                 followed += 1
                 quiet = 0
             } else {
@@ -166,8 +173,125 @@ test "a patrolling sniffer visits every corner of the castle" {
     let g = playing()
     let seen: [bool; 4] = [false; 4]
     for _ in 0..12000u32 {
-        g.move_sniffer()
-        seen[g.sniffer.post] = true
+        walk_sniffer(mut g)
+        seen[g.ghosts[SNIFFER].post] = true
     }
     assert seen[0] && seen[1] && seen[2] && seen[3]
+}
+
+test "only a mode change turns ghosts back" (seed: u64) {
+    let g = new_game(1)
+    for tick in 0..8000u32 {
+        let before = g.ghosts
+        let chasing = g.chasing
+        let moon = g.moon
+        g.step(scripted_input(seed.to_u32(), tick))
+        let changed = g.chasing != chasing || g.moon > moon
+        for i in 0..4u32 {
+            let was = before[i]
+            let now = g.ghosts[i]
+            let roaming = was.state == GHOST_ROAMING && now.state == GHOST_ROAMING
+            if roaming && !changed && g.phase == PHASE_PLAYING {
+                assert now.body.dir != opposite(was.body.dir)
+            }
+        }
+    }
+}
+
+test "ghosts stay on open tiles and bitten ones get home" (seed: u64) {
+    let g = new_game(1)
+    for tick in 0..8000u32 {
+        if g.phase == PHASE_PLAYING && tick % 1500 == 700 {
+            for i in 0..4u32 {
+                if g.ghosts[i].state == GHOST_ROAMING { g.ghosts[i].state = GHOST_BITTEN }
+            }
+        }
+        let bitten = tick % 1500 == 1300 && g.phase == PHASE_PLAYING && g.timer == 0
+        for i in 0..4u32 {
+            assert g.maze.tiles[g.ghosts[i].body.tile] != WALL
+            if bitten { assert g.ghosts[i].state != GHOST_BITTEN }
+        }
+        g.step(scripted_input(seed.to_u32(), tick))
+    }
+}
+
+test "every ghost leaves the crypt" {
+    let g = playing()
+    g.vampire.tile = tile_at(1, 25)
+    for _ in 0..1200u32 {
+        for i in 0..4u32 { g.move_ghost(i) }
+    }
+    for i in 0..4u32 { assert g.ghosts[i].state == GHOST_ROAMING }
+}
+
+test "a blood moon makes ghosts worth more and more" {
+    let g = playing()
+    g.vampire.tile = tile_at(1, 3)
+    g.arrive()
+    assert g.moon == moon_ticks(0) && g.score == tuning.SCORE_MOON
+    for i in 0..4u32 {
+        g.ghosts[i].state = GHOST_ROAMING
+        g.ghosts[i].body = g.vampire
+        g.ghosts[i].scared = 1
+    }
+    g.touch_ghosts()
+    assert g.score == 50 + 200 + 400 + 800 + 1600
+    assert g.phase == PHASE_PLAYING
+    for i in 0..4u32 { assert g.ghosts[i].state == GHOST_BITTEN }
+}
+
+test "moons get shorter each night and always warn" {
+    for d in 1..tuning.DIFFICULTY_MAX + 1 {
+        assert moon_ticks(d) < moon_ticks(d - 1)
+        assert moon_ticks(d) > tuning.MOON_WARNING_TICKS
+        assert ghost_speed(d) >= ghost_speed(d - 1) && ghost_speed(d) < tuning.VAMPIRE_SPEED
+    }
+}
+
+test "one extra life at ten thousand points" {
+    let g = playing()
+    g.add_score(9990)
+    assert g.lives == tuning.LIVES
+    g.add_score(10)
+    g.add_score(20000)
+    assert g.lives == tuning.LIVES + 1
+}
+
+test "the game ends when the last life goes" {
+    let g = playing()
+    g.lives = 1
+    g.vampire.tile = CRYPT_EXIT
+    for _ in 0..tuning.CAUGHT_TICKS + 2 { g.step(0) }
+    assert g.phase == PHASE_OVER && g.lives == 0
+    let tick = g.tick
+    g.step(1)
+    assert g.tick == tick
+}
+
+test "the ambusher aims ahead and stops at the edge" {
+    assert ahead_of(new_walker(tile_at(10, 21), LEFT), 4) == tile_at(6, 21)
+    assert ahead_of(new_walker(tile_at(2, 21), LEFT), 4) == tile_at(0, 21)
+    assert ahead_of(new_walker(tile_at(5, 2), UP), 4) == tile_at(5, 0)
+}
+
+test "the warden guards the largest group of drops" {
+    let g = playing()
+    g.maze.drops = [NO_DROP; 567]
+    g.maze.drops[tile_at(1, 1)] = DROP
+    g.maze.drops[tile_at(2, 1)] = DROP
+    for x in 13..20u32 { g.maze.drops[tile_at(x, 25)] = DROP }
+    assert largest_cluster(g.maze) == tile_at(16, 25)
+    g.vampire.tile = tile_at(1, 5)
+    assert g.hunt_target(WARDEN) == tile_at(16, 25)
+    g.vampire.tile = tile_at(15, 21)
+    assert g.hunt_target(WARDEN) == tile_at(15, 21)
+}
+
+test "the coward backs off when close" {
+    let g = playing()
+    g.vampire.tile = tile_at(1, 1)
+    g.ghosts[COWARD].body.tile = tile_at(19, 25)
+    assert g.hunt_target(COWARD) == tile_at(1, 1)
+    g.ghosts[COWARD].body.tile = tile_at(3, 5)
+    assert g.hunt_target(COWARD) == tile_at(1, 25)
 }

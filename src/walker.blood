@@ -1,0 +1,66 @@
+/// Movement shared by the vampire and the ghosts.
+namespace dripula
+
+/// Something that walks from the center of `tile` towards its neighbor in `dir`.
+@derive(Copy)
+@repr(C)
+pub struct Walker {
+    tile: u32
+    dir: u32
+    progress: u32
+    moving: u32
+}
+
+pub fn new_walker(tile: u32, dir: u32) -> Walker { Walker { tile, dir, progress: 0, moving: 0 } }
+
+/// Moves a walker and says whether it reached the center of a new tile.
+pub fn Walker.advance(mut w: Walker, speed: u32) -> bool {
+    w.progress += speed
+    if w.progress < tuning.UNIT { return false }
+    w.progress -= tuning.UNIT
+    w.tile = neighbor(w.tile, w.dir)
+    true
+}
+
+pub fn Walker.turn_back(mut w: Walker) {
+    if w.progress > 0 {
+        w.tile = neighbor(w.tile, w.dir)
+        w.progress = tuning.UNIT - w.progress
+    }
+    w.dir = opposite(w.dir)
+}
+
+/// Position in sub-units.
+pub fn Walker.position(w: Walker) -> (u32, u32) {
+    let x = (w.tile % COLS) * tuning.UNIT
+    let y = (w.tile / COLS) * tuning.UNIT
+    if w.dir == UP {
+        (x, y - w.progress)
+    } else if w.dir == RIGHT {
+        (x + w.progress, y)
+    } else if w.dir == DOWN {
+        (x, y + w.progress)
+    } else {
+        // Leaving through the left edge: count from the right one.
+        ((x + COLS * tuning.UNIT - w.progress) % (COLS * tuning.UNIT), y)
+    }
+}
+
+pub fn difference(a: u32, b: u32) -> u32 { if a > b { a - b } else { b - a } }
+
+/// Sub-units between two walkers, both axes added, across the secret passage if shorter.
+pub fn distance(a: Walker, b: Walker) -> u32 {
+    let (ax, ay) = a.position()
+    let (bx, by) = b.position()
+    let dx = difference(ax, bx)
+    let span = COLS * tuning.UNIT
+    let around = if dx > span { dx } else { span - dx }
+    std.num.min(dx, around) + difference(ay, by)
+}
+
+/// Squared straight-line distance in tiles.
+pub fn tile_distance(a: u32, b: u32) -> u32 {
+    let dx = difference(a % COLS, b % COLS)
+    let dy = difference(a / COLS, b / COLS)
+    dx * dx + dy * dy
+}

@@ -4,7 +4,7 @@
 /// every call, so two games (a live one and a replay) can run side by side.
 namespace dripula
 
-pub const VIEW_FIELDS: u32 = 16
+pub const GHOST_FIELDS: u32 = 6
 
 @export("dripula_state_size")
 pub fn state_size() -> u32 { std.mem.size_of<Game>().to_u32() }
@@ -15,25 +15,41 @@ pub fn start(mut g: Game, night: u32) { g = new_game(night) }
 @export("dripula_step")
 pub fn step(mut g: Game, input: u32) { g.step(input) }
 
-/// Fills `out` with the numbers the page draws. `web/js/engine.js` names the same slots.
+/// Fills `out` with the numbers the page draws, then `GHOST_FIELDS` numbers per ghost.
+/// `web/js/engine.js` names the same slots.
 @export("dripula_view")
 pub fn view_state(g: Game, mut out: [u32]) {
-    out[0] = g.tick
-    out[1] = g.phase
-    out[2] = g.timer
-    out[3] = g.night
-    out[4] = g.events
-    out[5] = g.hunger
-    out[6] = g.drops_left
-    out[7] = g.vampire.tile
-    out[8] = g.vampire.dir
-    out[9] = g.vampire.progress
-    out[10] = g.vampire.moving
-    out[11] = g.sniffer.body.tile
-    out[12] = g.sniffer.body.dir
-    out[13] = g.sniffer.body.progress
-    out[14] = g.sniffer.tracking
-    out[15] = g.sniffer.post
+    let numbers: [u32; 15] = [
+        g.tick,
+        g.phase,
+        g.timer,
+        g.night,
+        g.events,
+        g.score,
+        g.lives,
+        g.hunger,
+        g.drops_left,
+        g.moon,
+        g.chasing,
+        g.vampire.tile,
+        g.vampire.dir,
+        g.vampire.progress,
+        g.vampire.moving,
+    ]
+    let at: u32 = 0
+    for n in numbers {
+        out[at] = n
+        at += 1
+    }
+    for ghost in g.ghosts {
+        out[at] = ghost.body.tile
+        out[at + 1] = ghost.body.dir
+        out[at + 2] = ghost.body.progress
+        out[at + 3] = ghost.state
+        out[at + 4] = ghost.scared
+        out[at + 5] = ghost.tracking
+        at += GHOST_FIELDS
+    }
 }
 
 @export("dripula_tiles")

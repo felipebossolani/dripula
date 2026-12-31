@@ -1,0 +1,22 @@
+/// How difficulty turns the numbers in `tuning` into the pace of one night.
+namespace dripula
+
+/// `base` minus `step` per difficulty level, never under `limit`.
+priv fn shrink(base: u32, step: u32, difficulty: u32, limit: u32) -> u32 {
+    let cut = step * difficulty
+    if cut + limit >= base { limit } else { base - cut }
+}
+
+pub fn ghost_speed(difficulty: u32) -> u32 {
+    std.num.min(tuning.GHOST_SPEED + difficulty / tuning.GHOST_SPEED_EVERY, tuning.GHOST_SPEED_LIMIT)
+}
+
+pub fn release_gap(difficulty: u32) -> u32 { shrink(tuning.RELEASE_GAP, tuning.RELEASE_GAP_STEP, difficulty, 0) }
+
+pub fn scatter_ticks(difficulty: u32) -> u32 { shrink(tuning.SCATTER_TICKS, tuning.SCATTER_STEP, difficulty, 0) }
+
+pub fn chase_ticks(difficulty: u32) -> u32 { tuning.CHASE_TICKS + tuning.CHASE_STEP * difficulty }
+
+pub fn moon_ticks(difficulty: u32) -> u32 {
+    shrink(tuning.MOON_TICKS, tuning.MOON_STEP, difficulty, tuning.MOON_LIMIT)
+}

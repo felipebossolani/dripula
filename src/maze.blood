@@ -12,6 +12,7 @@ pub const DOOR: u8 = 3
 
 pub const NO_DROP: u8 = 0
 pub const DROP: u8 = 1
+pub const MOON: u8 = 2
 
 /// Directions, in the fixed order that breaks every tie. The opposite is two steps away.
 pub const UP: u32 = 0
@@ -23,6 +24,8 @@ pub const LEFT: u32 = 3
 pub const VAMPIRE_START: u32 = 451
 /// (10, 11): the tile above the crypt door.
 pub const CRYPT_EXIT: u32 = 241
+/// (10, 13): the middle of the crypt.
+pub const CRYPT_CENTER: u32 = 283
 
 @repr(C)
 pub struct Maze {
@@ -35,7 +38,7 @@ const FIXED_HALF: [[u8; 11]; 27] = [
     b"###########",
     b"#.........#",
     b"#.###.###.#",
-    b"#.###.###..",
+    b"#o###.###..",
     b"#.###.###.#",
     b"#..........",
     b"#.###.#.###",
@@ -55,7 +58,7 @@ const FIXED_HALF: [[u8; 11]; 27] = [
     b"###.#.###.#",
     b"#..........",
     b"#.###.###.#",
-    b"#.###.....#",
+    b"#o###.....#",
     b"#.###.###.#",
     b"#..........",
     b"###########",
@@ -90,6 +93,9 @@ pub fn fixed_maze() -> Maze {
             if glyph == '.' {
                 maze.tiles[tile] = FLOOR
                 if tile != VAMPIRE_START { maze.drops[tile] = DROP }
+            } else if glyph == 'o' {
+                maze.tiles[tile] = FLOOR
+                maze.drops[tile] = MOON
             } else if glyph == 'c' {
                 maze.tiles[tile] = CRYPT
             } else if glyph == '-' {

@@ -12,12 +12,15 @@
 <body data-screen="loading">
   <main id="stage">
     <header id="hud">
-      <div class="stat"><span data-i18n="hud.night"></span> <b id="hud-night"></b></div>
-      <div class="stat hunger" id="hud-hunger" role="meter" aria-valuemin="0" aria-valuemax="100" data-i18n-label="hud.hunger">
+      <div class="row">
+        <div class="stat"><span data-i18n="hud.score"></span> <b id="hud-score"></b></div>
+        <div class="stat"><span data-i18n="hud.night"></span> <b id="hud-night"></b></div>
+        <div class="stat lives"><canvas id="life-icon" role="img" data-i18n-label="hud.lives"></canvas> <b id="hud-lives"></b></div>
+      </div>
+      <div class="row hunger" id="hud-hunger" role="meter" aria-valuemin="0" aria-valuemax="100" data-i18n-label="hud.hunger">
         <span data-i18n="hud.hunger"></span>
         <i class="bar"><i id="hud-hunger-fill"></i></i>
       </div>
-      <div class="stat"><span data-i18n="hud.drops"></span> <b id="hud-drops"></b></div>
     </header>
 
     <div id="board-frame">
@@ -34,13 +37,22 @@
         <li data-i18n="howto.trail"></li>
         <li data-i18n="howto.hunger"></li>
         <li data-i18n="howto.sniffer"></li>
+        <li data-i18n="howto.moon"></li>
       </ul>
     </section>
 
     <section class="screen" id="screen-paused">
       <h2 data-i18n="pause.title"></h2>
       <button class="primary" id="resume" data-i18n="pause.resume"></button>
-      <button id="quit" data-i18n="pause.quit"></button>
+      <button class="to-title" data-i18n="nav.title"></button>
+    </section>
+
+    <section class="screen" id="screen-over">
+      <h2 data-i18n="over.title"></h2>
+      <p class="big" id="over-score"></p>
+      <p id="over-nights"></p>
+      <button class="primary" id="again" data-i18n="over.again"></button>
+      <button class="to-title" data-i18n="nav.title"></button>
     </section>
 
     <section class="screen" id="screen-error">

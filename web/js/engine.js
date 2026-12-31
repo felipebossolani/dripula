@@ -5,16 +5,19 @@ export const ROWS = 27;
 export const TILES = COLS * ROWS;
 
 export const TILE = { WALL: 0, FLOOR: 1, CRYPT: 2, DOOR: 3 };
-export const PHASE = { READY: 0, PLAYING: 1, CAUGHT: 2, CLEARED: 3 };
-export const EVENT = { DROP: 1, CAUGHT: 2, CLEARED: 4 };
+export const PHASE = { READY: 0, PLAYING: 1, CAUGHT: 2, CLEARED: 3, OVER: 4 };
+export const EVENT = { DROP: 1, CAUGHT: 2, CLEARED: 4, MOON: 8, BITE: 16, EXTRA_LIFE: 32, MOON_ENDING: 64, OVER: 128 };
+export const GHOST = { WAITING: 0, LEAVING: 1, ROAMING: 2, BITTEN: 3 };
+export const GHOST_NAMES = ["sniffer", "ambusher", "warden", "coward"];
 export const UNIT = 256;
 
 // Same order as `dripula_view` in src/exports.blood.
 const FIELDS = [
-  "tick", "phase", "timer", "night", "events", "hunger", "dropsLeft",
+  "tick", "phase", "timer", "night", "events", "score", "lives", "hunger", "dropsLeft", "moon", "chasing",
   "vampireTile", "vampireDir", "vampireProgress", "vampireMoving",
-  "snifferTile", "snifferDir", "snifferProgress", "snifferTracking", "snifferPost",
 ];
+const GHOST_FIELDS = ["tile", "dir", "progress", "state", "scared", "tracking"];
+const VIEW_LENGTH = FIELDS.length + GHOST_NAMES.length * GHOST_FIELDS.length;
 
 export async function loadEngine(source) {
   const bytes = source ?? (await (await fetch(new URL("../game.wasm", import.meta.url))).arrayBuffer());
@@ -28,7 +31,7 @@ class Game {
   constructor(wasm) {
     this.wasm = wasm;
     this.state = alloc(wasm, wasm.dripula_state_size());
-    this.viewPtr = alloc(wasm, FIELDS.length * 4);
+    this.viewPtr = alloc(wasm, VIEW_LENGTH * 4);
     this.tilesPtr = alloc(wasm, TILES * 3);
   }
 
@@ -41,9 +44,12 @@ class Game {
   }
 
   view() {
-    this.wasm.dripula_view(this.state, this.viewPtr, FIELDS.length);
-    const values = new Uint32Array(this.wasm.memory.buffer, this.viewPtr, FIELDS.length);
-    return Object.fromEntries(FIELDS.map((name, i) => [name, values[i]]));
+    this.wasm.dripula_view(this.state, this.viewPtr, VIEW_LENGTH);
+    const values = new Uint32Array(this.wasm.memory.buffer, this.viewPtr, VIEW_LENGTH);
+    const pick = (names, at) => Object.fromEntries(names.map((name, i) => [name, values[at + i]]));
+    const view = pick(FIELDS, 0);
+    view.ghosts = GHOST_NAMES.map((_, i) => pick(GHOST_FIELDS, FIELDS.length + i * GHOST_FIELDS.length));
+    return view;
   }
 
   board() {

@@ -1,4 +1,4 @@
-import { COLS, ROWS, TILE, UNIT } from "./engine.js";
+import { COLS, GHOST, GHOST_NAMES, ROWS, TILE, UNIT } from "./engine.js";
 import { createSprites } from "./sprites.js";
 
 // The board is drawn at three screen pixels per art pixel and scaled down by CSS.
@@ -10,6 +10,7 @@ const FLOOR = "#0a0c14";
 const STONE = "#1b2336";
 const STONE_LIGHT = "#33415f";
 const STONE_DARK = "#121829";
+const MOON_WARNING = 120;
 const STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 export function createRenderer(canvas) {
@@ -22,6 +23,8 @@ export function createRenderer(canvas) {
   walls.height = canvas.height;
   let wallsKey = "";
   const facing = {};
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let popups = [];
 
   function drawWalls(tiles) {
     const key = tiles.join("");
@@ -87,11 +90,15 @@ export function createRenderer(canvas) {
   }
 
   function drawDrops(drops, time) {
-    const pulse = 0.22 + 0.08 * Math.sin(time / 400);
+    const pulse = calm.matches ? 0.25 : 0.22 + 0.08 * Math.sin(time / 400);
     for (let i = 0; i < drops.length; i++) {
       if (!drops[i]) continue;
       const x = (i % COLS) * SIZE + SIZE / 2;
       const y = Math.floor(i / COLS) * SIZE + SIZE / 2;
+      if (drops[i] === 2) {
+        drawMoon(x, y, pulse);
+        continue;
+      }
       ctx.fillStyle = `rgb(255 64 85 / ${pulse})`;
       ctx.beginPath();
       ctx.arc(x, y + 1, 14, 0, Math.PI * 2);
@@ -99,6 +106,22 @@ export function createRenderer(canvas) {
       teardrop(x, y, 1.45, "#ffe3dc");
       teardrop(x, y + 1, 0.95, "#ff4055");
     }
+  }
+
+  function drawMoon(x, y, pulse) {
+    const disc = (radius, color, dx = 0) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x + dx, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    disc(25, `rgb(255 64 85 / ${pulse})`);
+    disc(18, "#ffe3dc");
+    disc(15, "#e02840");
+    ctx.fillStyle = "#a3142c";
+    ctx.fillRect(x - 8, y - 6, 6, 6);
+    ctx.fillRect(x + 2, y + 2, 6, 6);
+    ctx.fillRect(x + 3, y - 9, 3, 3);
   }
 
   function teardrop(x, y, scale, color) {
@@ -110,10 +133,9 @@ export function createRenderer(canvas) {
   }
 
   // Walkers cross the passage by leaving one edge while entering the other.
-  function drawWalker(name, tile, dir, progress, bob) {
+  function drawWalker(name, image, { tile, dir, progress }, bob) {
     if (dir === 1) facing[name] = 1;
     if (dir === 3) facing[name] = -1;
-    const image = sprites[name];
     const size = image.width * (ZOOM + 1);
     const [dx, dy] = STEP[dir];
     const x = ((tile % COLS) + (dx * progress) / UNIT) * SIZE + SIZE / 2;
@@ -128,16 +150,70 @@ export function createRenderer(canvas) {
     }
   }
 
+  function ghostImage(name, ghost, view) {
+    if (ghost.state === GHOST.BITTEN) return sprites.eyes;
+    if (!ghost.scared) return sprites[name].normal;
+    // Near the end the ghosts fade in and out of their pale look, about twice a second.
+    const ending = view.moon <= MOON_WARNING && (calm.matches || Math.floor(view.moon / 15) % 2 === 0);
+    return ending ? sprites[name].calming : sprites[name].scared;
+  }
+
+  // What is left of the moon, as a ring around the vampire.
+  function drawMoonRing(center, view, moonLength) {
+    const [x, y] = center;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "rgb(255 227 220 / 35%)";
+    ctx.beginPath();
+    ctx.arc(x, y, 44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#ff4055";
+    ctx.beginPath();
+    ctx.arc(x, y, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (view.moon / moonLength));
+    ctx.stroke();
+  }
+
+  const centerOf = ({ tile, dir, progress }) => [
+    ((tile % COLS) + (STEP[dir][0] * progress) / UNIT) * SIZE + SIZE / 2,
+    (Math.floor(tile / COLS) + (STEP[dir][1] * progress) / UNIT) * SIZE + SIZE / 2,
+  ];
+
+  function drawPopups(time) {
+    popups = popups.filter((p) => p.until > time);
+    ctx.font = "bold 34px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = FLOOR;
+    ctx.fillStyle = "#ffffff";
+    for (const p of popups) {
+      const lift = calm.matches ? 0 : (1 - (p.until - time) / 900) * 24;
+      const x = Math.min(Math.max(p.x, 60), canvas.width - 60);
+      ctx.strokeText(p.text, x, p.y - lift);
+      ctx.fillText(p.text, x, p.y - lift);
+    }
+  }
+
+  let moonLength = 1;
+
   return {
+    popup(tile, text, time) {
+      popups.push({ x: (tile % COLS) * SIZE + SIZE / 2, y: Math.floor(tile / COLS) * SIZE + SIZE / 2, text, until: time + 900 });
+    },
     draw(view, board, time) {
       ctx.imageSmoothingEnabled = false;
       drawWalls(board.tiles);
       ctx.drawImage(walls, 0, 0);
       drawTrail(board.scent);
       drawDrops(board.drops, time);
-      const step = Math.floor(view.tick / 8) % 2 ? -ZOOM : 0;
-      drawWalker("sniffer", view.snifferTile, view.snifferDir, view.snifferProgress, step);
-      drawWalker("vampire", view.vampireTile, view.vampireDir, view.vampireProgress, view.vampireMoving ? step : 0);
+      const vampire = { tile: view.vampireTile, dir: view.vampireDir, progress: view.vampireProgress };
+      moonLength = view.moon ? Math.max(moonLength, view.moon) : 1;
+      if (view.moon) drawMoonRing(centerOf(vampire), view, moonLength);
+      const step = Math.floor(view.tick / 8) % 2 && !calm.matches ? -ZOOM : 0;
+      view.ghosts.forEach((ghost, i) => {
+        const name = GHOST_NAMES[i];
+        drawWalker(name, ghostImage(name, ghost, view), ghost, step);
+      });
+      drawWalker("vampire", sprites.vampire, vampire, view.vampireMoving ? step : 0);
+      drawPopups(time);
     },
   };
 }

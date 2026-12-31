@@ -40,6 +40,29 @@ Read for understanding only. No code, mazes, sprites, sounds or tables were copi
 - It eats half of the scent it steps on, and at least a fixed amount, so any trail runs out.
 - With no scent around, it walks between four posts, one per corner.
 
+## The other ghosts
+
+- **Ambusher:** aims four tiles ahead of the vampire.
+- **Warden:** stands in the largest group of touching drops, and attacks when the vampire
+  comes near it.
+- **Coward:** hunts from afar and runs to its corner when close.
+
+Ghosts alternate between scatter (each to its corner, the Sniffer on patrol) and chase.
+They turn back only when that mode changes or a blood moon rises.
+
+## Blood moon
+
+- Four per maze. Ghosts flee, slow down and can be bitten: 200, 400, 800, 1600 points.
+- A bitten ghost runs back to the crypt, waits, and comes out again, no longer afraid.
+- Moons get shorter with difficulty. For the last two seconds the ghosts turn pale, and a ring
+  around the vampire always shows the time left.
+- The scatter and chase clock stops during a moon.
+
+## Lives and score
+
+- Drop 10, moon 50. Three lives, and one extra at 10,000 points.
+- Being caught costs a life, clears the trail and sends everyone back. Eaten drops stay eaten.
+
 ## Movement
 
 - Direction order for every tie: up, right, down, left.

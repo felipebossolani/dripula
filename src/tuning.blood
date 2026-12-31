@@ -21,10 +21,48 @@ pub const SCENT_DECAY_PERIOD: u32 = 6
 /// The Sniffer eats half of the scent it steps on, and at least this much.
 pub const SNIFF_MIN: u32 = 16
 
-// Ghosts
-pub const GHOST_SPEED: u32 = 26
+// Ghosts. Values grow with difficulty, 0 to DIFFICULTY_MAX, up to their limit.
+pub const DIFFICULTY_MAX: u32 = 19
+pub const GHOST_SPEED: u32 = 24
+/// Difficulty steps per extra sub-unit of ghost speed.
+pub const GHOST_SPEED_EVERY: u32 = 3
+pub const GHOST_SPEED_LIMIT: u32 = 30
+pub const FLEE_SPEED: u32 = 14
+pub const EATEN_SPEED: u32 = 64
+pub const CRYPT_SPEED: u32 = 12
+/// Ghosts leave the crypt one by one, this far apart.
+pub const RELEASE_GAP: u32 = 300
+pub const RELEASE_GAP_STEP: u32 = 10
+pub const RESPAWN_TICKS: u32 = 120
 /// The Sniffer gives up on a patrol post after this many tiles.
 pub const PATROL_PATIENCE: u32 = 40
+pub const AMBUSH_TILES: u32 = 4
+/// The Warden attacks when the vampire is this close to the drops it guards.
+pub const WARDEN_RADIUS: u32 = 6
+/// The Coward backs off closer than this.
+pub const COWARD_RADIUS: u32 = 7
+
+// Scatter and chase take turns; the clock stops during a blood moon.
+pub const SCATTER_TICKS: u32 = 360
+pub const SCATTER_STEP: u32 = 10
+pub const CHASE_TICKS: u32 = 1080
+pub const CHASE_STEP: u32 = 30
+
+// Blood moon
+pub const MOON_TICKS: u32 = 450
+pub const MOON_STEP: u32 = 15
+pub const MOON_LIMIT: u32 = 165
+pub const MOON_WARNING_TICKS: u32 = 120
+pub const HUNGER_PER_MOON: u32 = 150
+
+// Score
+pub const SCORE_DROP: u32 = 10
+pub const SCORE_MOON: u32 = 50
+/// First ghost of a moon; each one after it is worth double.
+pub const SCORE_GHOST: u32 = 200
+pub const LIVES: u32 = 3
+pub const EXTRA_LIFE_SCORE: u32 = 10000
+
 /// Two walkers closer than this (in sub-units, both axes added) touch.
 pub const TOUCH_DISTANCE: u32 = 160
 

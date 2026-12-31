@@ -8,6 +8,7 @@ pub const FAULT_DEAD_END: u32 = 3
 pub const FAULT_UNREACHABLE: u32 = 4
 pub const FAULT_START: u32 = 5
 pub const FAULT_PASSAGES: u32 = 6
+pub const FAULT_MOONS: u32 = 7
 
 pub const UNREACHED: u32 = 9999
 
@@ -63,10 +64,13 @@ pub fn maze_fault(maze: Maze) -> u32 {
     if passages < 1 || passages > 2 { return FAULT_PASSAGES }
     if maze.tiles[VAMPIRE_START] != FLOOR || maze.tiles[CRYPT_EXIT] != FLOOR { return FAULT_START }
     let steps = walk_distances(maze, VAMPIRE_START, false)
+    let moons: u32 = 0
     for i in 0..TILES {
+        if maze.drops[i] == MOON { moons += 1 }
         if maze.tiles[i] == FLOOR && steps[i] == UNREACHED { return FAULT_UNREACHABLE }
         if maze.drops[i] != NO_DROP && maze.tiles[i] != FLOOR { return FAULT_UNREACHABLE }
     }
+    if moons != 4 { return FAULT_MOONS }
     if steps[CRYPT_EXIT] < tuning.SAFE_START_STEPS { return FAULT_START }
     MAZE_OK
 }
