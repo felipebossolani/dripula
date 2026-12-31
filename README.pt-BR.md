@@ -11,7 +11,7 @@ Dripula é um jogo de labirinto para navegador. Toda a lógica é escrita em
 [Blood](https://github.com/anomalyco/blood) e compilada para WebAssembly; a página em volta é
 JavaScript puro.
 
-**Situação:** em desenvolvimento.
+**Jogue:** <https://felipebossolani.github.io/dripula/>
 
 ## Como se joga
 
@@ -64,3 +64,7 @@ Criado por Felipe Bossolani:
 [GitHub](https://github.com/felipebossolani)
 
 Inspirado nos jogos de labirinto dos anos 80. Sem vínculo com a Bandai Namco.
+
+## Licença
+
+[MIT](LICENSE). As licenças de terceiros ficam em [third_party](third_party/README.md).

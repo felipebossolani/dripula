@@ -11,7 +11,7 @@ Dripula is a browser maze game. All game logic is written in
 [Blood](https://github.com/anomalyco/blood) and compiled to WebAssembly; the
 page around it is plain JavaScript.
 
-**Status:** in development.
+**Play it:** <https://felipebossolani.github.io/dripula/>
 
 ## How it plays
 
@@ -78,3 +78,7 @@ Created by Felipe Bossolani:
 [GitHub](https://github.com/felipebossolani)
 
 Inspired by the maze games of the 80s. Not affiliated with Bandai Namco.
+
+## License
+
+[MIT](LICENSE). Third-party licenses are in [third_party](third_party/README.md).
