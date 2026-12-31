@@ -25,6 +25,8 @@ pub const EVENT_WON: u32 = 256
 pub struct Game {
     maze: Maze
     scent: [u8; 567]
+    /// The night's whole trail. It never fades and ghosts ignore it; the replay paints with it.
+    trail: [u8; 567]
     /// Steps from every tile to the middle of the crypt, for bitten ghosts.
     way_home: [u32; 567]
     tick: u32
@@ -54,6 +56,7 @@ pub fn new_game(mode: u32, seed: u32, night: u32) -> Game {
     let g = Game {
         maze: Maze { tiles: [WALL; 567], drops: [NO_DROP; 567] },
         scent: [0; 567],
+        trail: [0; 567],
         way_home: [0; 567],
         tick: 0,
         phase: PHASE_READY,
@@ -86,6 +89,7 @@ pub fn Game.begin_night(mut g: Game, night: u32) {
     g.plan = night_of(g.mode, g.seed, night)
     g.maze = generate_maze(g.plan.seed, night)
     g.drops_left = count_drops(g.maze)
+    g.trail = [0; 567]
     g.way_home = walk_distances(g.maze, CRYPT_CENTER, true)
     g.regroup()
 }
@@ -240,6 +244,7 @@ pub fn Game.arrive(mut g: Game) {
     g.last_scented = tile
     let left = tuning.SCENT_BASE + g.hunger * tuning.SCENT_FROM_HUNGER / tuning.HUNGER_MAX
     g.scent[tile] = std.num.min(g.scent[tile].to_u32() + left, tuning.SCENT_MAX).to_u8()
+    g.trail[tile] = std.num.min(g.trail[tile].to_u32() + left, tuning.SCENT_MAX).to_u8()
 }
 
 priv fn Game.eat_drop(mut g: Game) {

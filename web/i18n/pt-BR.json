@@ -60,10 +60,13 @@
   "over.again": "Jogar de novo",
   "over.won": "Você venceu a noite",
   "share.button": "Compartilhar",
-  "share.copied": "Copiado. É só colar.",
-  "share.failed": "Não deu para copiar. Tente de novo.",
+  "share.copied": "Imagem salva e texto copiado.",
+  "share.failed": "Imagem salva, mas não deu para copiar o texto.",
   "share.daily": "Dripula: {score} pontos, {nights} noites sobrevividas, semente {seed}. Você aguenta mais neste castelo?\n{link}\npor @felipebossolani",
   "share.campaign": "Campanha de Dripula: {score} pontos, {nights} noites sobrevividas. Você aguenta mais?\n{link}\npor @felipebossolani",
+  "share.save": "Salvar imagem",
+  "replay.skip": "Pular",
+  "replay.watch": "Ver replay",
   "credits.by": "Criado por Felipe Bossolani",
   "credits.x": "Felipe Bossolani no X",
   "credits.github": "Felipe Bossolani no GitHub",
@@ -73,5 +76,7 @@
   "nav.title": "Voltar ao início",
   "a11y.board": "Labirinto do castelo visto de cima",
   "a11y.language": "Idioma",
+  "a11y.sound": "Som",
+  "a11y.card": "Seu resultado: o castelo pintado com todo o seu rastro",
   "error.load": "Os portões do castelo emperraram. Recarregue a página para tentar de novo."
 }

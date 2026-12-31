@@ -27,7 +27,7 @@ export async function loadEngine(source) {
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const wasm = instance.exports;
   wasm.__wasm_call_ctors?.();
-  return { newGame: () => new Game(wasm) };
+  return { version: wasm.dripula_version(), newGame: () => new Game(wasm) };
 }
 
 class Game {
@@ -35,7 +35,7 @@ class Game {
     this.wasm = wasm;
     this.state = alloc(wasm, wasm.dripula_state_size());
     this.viewPtr = alloc(wasm, VIEW_LENGTH * 4);
-    this.tilesPtr = alloc(wasm, TILES * 3);
+    this.tilesPtr = alloc(wasm, TILES * 4);
   }
 
   start({ mode, seed, night }) {
@@ -57,9 +57,9 @@ class Game {
 
   board() {
     const at = (layer) => this.tilesPtr + layer * TILES;
-    this.wasm.dripula_tiles(this.state, at(0), TILES, at(1), TILES, at(2), TILES);
+    this.wasm.dripula_tiles(this.state, at(0), TILES, at(1), TILES, at(2), TILES, at(3), TILES);
     const layer = (i) => new Uint8Array(this.wasm.memory.buffer, at(i), TILES);
-    return { tiles: layer(0), drops: layer(1), scent: layer(2) };
+    return { tiles: layer(0), drops: layer(1), scent: layer(2), trail: layer(3) };
   }
 }
 

@@ -2,6 +2,8 @@
 
 [English](README.md) · [Português](README.pt-BR.md) · **Español**
 
+![Un laberinto de castillo pintado con un rastro de sangre, junto al logotipo de Dripula](web/og.png)
+
 Eres un vampiro hambriento, atrapado en un castillo. Comes gotas de sangre, pero también sangras, y
 los fantasmas siguen el olor.
 

@@ -13,6 +13,10 @@
   <meta property="og:title" content="Dripula: they can smell you">
   <meta property="og:description" content="You are a starving vampire and the ghosts can smell your trail. Eat, bleed and lay false trails in a new castle every day.">
   <meta property="og:url" content="https://felipebossolani.github.io/dripula/">
+  <meta property="og:image" content="https://felipebossolani.github.io/dripula/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="675">
+  <meta name="twitter:image" content="https://felipebossolani.github.io/dripula/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:creator" content="@felipebossolani">
   <meta name="twitter:title" content="Dripula: they can smell you">
@@ -40,6 +44,16 @@
     </div>
   </template>
 
+  <template id="sound-template">
+    <button type="button" class="icon sound" data-i18n-label="a11y.sound">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/>
+        <path class="on" d="M15 9c1.5 2 1.5 4 0 6M18 6.5c3 3.5 3 7.5 0 11" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5" stroke="currentColor" stroke-width="2"/>
+      </svg>
+    </button>
+  </template>
+
   <main id="stage">
     <header id="hud">
       <div class="meters">
@@ -61,6 +75,7 @@
     <div id="board-frame">
       <canvas id="board" role="img" data-i18n-label="a11y.board"></canvas>
       <p id="banner" role="status" hidden></p>
+      <button id="skip" data-i18n="replay.skip"></button>
     </div>
 
     <section class="screen" id="screen-title">
@@ -73,7 +88,7 @@
         <button data-go="help" data-i18n="title.help"></button>
         <button data-go="about" data-i18n="title.about"></button>
       </div>
-      <div class="languages-slot"></div>
+      <div class="settings"><div class="languages-slot"></div><div class="sound-slot"></div></div>
       <div class="credits-slot"></div>
     </section>
 
@@ -112,17 +127,24 @@
       <h2 data-i18n="pause.title"></h2>
       <button class="primary" id="resume" data-i18n="pause.resume"></button>
       <button data-go="title" data-i18n="nav.title"></button>
-      <div class="languages-slot"></div>
+      <div class="settings"><div class="languages-slot"></div><div class="sound-slot"></div></div>
     </section>
 
     <section class="screen" id="screen-over">
       <h2 id="over-title"></h2>
-      <p class="big" id="over-score"></p>
-      <p id="over-nights"></p>
-      <p class="muted" id="over-castle"></p>
+      <canvas id="card" width="1200" height="675" role="img" data-i18n-label="a11y.card"></canvas>
+      <div>
+        <p class="big" id="over-score"></p>
+        <p id="over-nights"></p>
+        <p class="muted" id="over-castle"></p>
+      </div>
       <button class="primary" id="again" data-i18n="over.again"></button>
       <button id="share" data-i18n="share.button"></button>
       <p id="share-status" role="status"></p>
+      <div class="pair">
+        <button id="save" data-i18n="share.save"></button>
+        <button id="watch" data-i18n="replay.watch"></button>
+      </div>
       <button data-go="title" data-i18n="nav.title"></button>
       <div class="credits-slot"></div>
     </section>

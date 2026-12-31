@@ -85,3 +85,9 @@ test("seeds come from the UTC day or from any text", () => {
   assert.equal(parseSeed("Bela"), parseSeed("bela"));
   assert.ok(parseSeed("99999999999") <= 0xffffffff);
 });
+
+test("the link preview image exists at its declared size", () => {
+  const png = readFileSync(new URL("og.png", web));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 675]);
+  assert.match(read("index.html"), /og:image" content="https:[^"]+\/og\.png"/);
+});

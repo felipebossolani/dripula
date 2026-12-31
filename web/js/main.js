@@ -1,12 +1,16 @@
-import { CAMPAIGN_NIGHTS, EVENT, loadEngine, MODE, PHASE } from "./engine.js";
+import { createAudio, nearestDanger } from "./audio.js";
+import { drawResultCard, toPng } from "./card.js";
+import { CAMPAIGN_NIGHTS, COLS, EVENT, loadEngine, MODE, PHASE } from "./engine.js";
 import { currentLanguage, formatDate, formatNumber, initI18n, onLanguageChange, setLanguage, t } from "./i18n.js";
 import { createInput } from "./input.js";
 import { createRenderer, fitBoard } from "./render.js";
+import { createRecording, record, startReplay } from "./replay.js";
 import { dailySeed, parseSeed } from "./seed.js";
-import { share } from "./share.js";
+import { saveImage, share } from "./share.js";
 import { drawLifeIcon, drawLogo, drawPortrait } from "./sprites.js";
 import { load, save } from "./storage.js";
 
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const TICK_MS = 1000 / 60;
 const HUNGER_MAX = 1000;
 const NIGHTS_PER_WING = 4;
@@ -31,7 +35,7 @@ function show(name) {
 }
 
 function fillTemplates() {
-  for (const name of ["credits", "languages"]) {
+  for (const name of ["credits", "languages", "sound"]) {
     for (const slot of document.querySelectorAll(`.${name}-slot`)) slot.append($(`${name}-template`).content.cloneNode(true));
   }
   for (const logo of document.querySelectorAll(".logo")) drawLogo(logo);
@@ -56,6 +60,12 @@ async function boot() {
   let result = null;
   let shareStatus = null;
   game.start(options);
+  const audio = createAudio();
+
+  // The finished run, played again on its own copy of the simulation.
+  const replayGame = engine.newGame();
+  let recording = createRecording(engine.version, options);
+  let replay = null;
 
   const canvas = $("board");
   const renderer = createRenderer(canvas);
@@ -74,6 +84,9 @@ async function boot() {
   function play(next) {
     options = next;
     game.start(options);
+    recording = createRecording(engine.version, options);
+    result = null;
+    audio.wake();
     resume();
   }
 
@@ -121,6 +134,18 @@ async function boot() {
     setText("over-nights", t("over.nights", { nights: formatNumber(nights) }));
     setText("over-castle", view.mode === MODE.DAILY ? t("castle.seed", { seed: view.seed }) : t(`night.${view.nameKey}`));
     setText("share-status", shareStatus ? t(shareStatus) : "");
+    if (result.board) drawCard();
+  }
+
+  function drawCard() {
+    result.card = drawResultCard(result.board, result);
+    // Ready before it is asked for: share sheets only open right after a tap.
+    result.png = toPng(result.card);
+    $("card").getContext("2d").drawImage(result.card, 0, 0);
+  }
+
+  function refreshSound() {
+    for (const button of document.querySelectorAll(".sound")) button.setAttribute("aria-pressed", !audio.isMuted());
   }
 
   function refreshCopy() {
@@ -141,14 +166,36 @@ async function boot() {
     // Nights before the starting one were not played in this run.
     result = { view, won, nights: view.night - options.night + (won ? 1 : 0) };
     shareStatus = null;
+    if (reducedMotion.matches) endReplay();
+    else playReplay();
+  }
+
+  function playReplay() {
+    replay = { ...startReplay(recording, replayGame, engine.version), since: null };
+    show("replay");
+  }
+
+  // Jumps to the last tick, keeps the painted castle for the card, and shows the result.
+  function endReplay() {
+    replay ??= startReplay(recording, replayGame, engine.version);
+    replay.finish();
+    replay = null;
+    renderer.clearPopups();
+    renderer.draw(replayGame.view(), replayGame.board(), performance.now(), { wholeTrail: true });
+    result.board = document.createElement("canvas");
+    result.board.width = canvas.width;
+    result.board.height = canvas.height;
+    result.board.getContext("2d").drawImage(canvas, 0, 0);
     refreshOver();
     show("over");
   }
 
   function tick(now, direction) {
     const before = game.view();
+    record(recording, direction);
     game.step(direction);
     const after = game.view();
+    audio.hear(after, nearestDanger(after, COLS));
     if (after.events & EVENT.BITE) {
       // Bites are worth multiples of 200; a drop eaten in the same tick is not part of it.
       const points = after.score - before.score;
@@ -170,9 +217,18 @@ async function boot() {
     play({ ...options, night });
   });
   $("share").addEventListener("click", async () => {
-    shareStatus = await share(result.view, result.nights);
+    shareStatus = await share(result, await result.png);
     refreshOver();
   });
+  $("save").addEventListener("click", async () => saveImage(result, await result.png));
+  $("watch").addEventListener("click", playReplay);
+  $("skip").addEventListener("click", endReplay);
+  for (const button of document.querySelectorAll(".sound")) {
+    button.addEventListener("click", () => {
+      audio.toggle();
+      refreshSound();
+    });
+  }
   for (const button of document.querySelectorAll("[data-go]")) button.addEventListener("click", () => go(button.dataset.go));
   for (const button of document.querySelectorAll("[data-language]")) {
     button.addEventListener("click", () => setLanguage(button.dataset.language, { remember: true }));
@@ -194,18 +250,32 @@ async function boot() {
       owed -= TICK_MS;
       if (screen() === "playing") tick(now, input.take());
     }
+    requestAnimationFrame(frame);
+    if (replay) {
+      replay.since ??= now;
+      const done = replay.show(now - replay.since);
+      renderer.draw(replayGame.view(), replayGame.board(), now, { wholeTrail: true });
+      updateHud(replayGame.view());
+      // Hold the finished picture for a moment.
+      if (done) {
+        replay.doneAt ??= now;
+        if (now - replay.doneAt > 1200) endReplay();
+      }
+      return;
+    }
+    if (screen() === "over") return;
     const view = game.view();
     renderer.draw(view, game.board(), now);
     updateHud(view);
-    requestAnimationFrame(frame);
   }
 
   refreshCopy();
+  refreshSound();
   show("title");
   resize();
   requestAnimationFrame(frame);
   // For the headless tests; the page itself never reads it.
-  window.dripula = { game, finish, step: (direction) => tick(performance.now(), direction) };
+  window.dripula = { game, replayGame, finish, endReplay, card: () => result.card, step: (direction) => tick(performance.now(), direction) };
 }
 
 function bannerFor(view) {

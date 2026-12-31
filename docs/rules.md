@@ -84,3 +84,11 @@ They turn back only when that mode changes or a blood moon rises.
 grows until night 20.
 
 **Campaign:** 20 nights, four per wing. Clearing one unlocks the next.
+
+## Replay
+
+- A run is stored as rules version, mode, seed, first night, and the ticks where a direction was
+  asked for. The replay feeds those to a second copy of the same simulation.
+- Besides the scent, each tile remembers everything bled on it that night. That second layer never
+  fades, ghosts ignore it, and the replay and the shared image paint with it.
+- Change the rules and `RULES_VERSION` in `src/exports.blood` has to change too.

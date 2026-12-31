@@ -144,7 +144,17 @@ body:not([data-screen="playing"]) #pause { visibility: hidden; }
 .nights { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .nights button { width: 100%; min-width: 0; min-height: 56px; padding: 6px 8px; font-size: 14px; text-align: left; line-height: 1.25; overflow-wrap: anywhere; }
 .nights b { color: var(--bone); }
-#share-status { min-height: 1.4em; font-size: 14px; }
+#share-status { font-size: 14px; color: var(--bone); }
+#share-status:empty { display: none; }
+#card { width: min(100%, 440px); height: auto; border: 1px solid var(--stone-light); }
+#skip { position: absolute; bottom: 24px; width: auto; min-width: 140px; }
+body:not([data-screen="replay"]) #skip { display: none; }
+
+.settings { display: flex; align-items: center; gap: 8px; }
+.sound { color: var(--muted); }
+.sound .on, .sound[aria-pressed="true"] .off { display: none; }
+.sound[aria-pressed="true"] { color: var(--text); }
+.sound[aria-pressed="true"] .on { display: inline; }
 
 button.primary { color: var(--ink); background: var(--bone); border-color: var(--bone); font-weight: 700; }
 button:hover { border-color: var(--text); }

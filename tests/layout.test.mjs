@@ -38,7 +38,7 @@ for (const language of LANGUAGES) {
     const page = await browser.newPage(360, 640, { mobile: true });
     await page.goto(`${origin}/?lang=${language}`);
     assert.equal(await page.evaluate("document.documentElement.lang"), language);
-    await page.evaluate(`dripula.finish({ ...dripula.game.view(), score: 9999999, night: 100, seed: 4294967295 }, true)`);
+    await page.evaluate(`dripula.finish({ ...dripula.game.view(), score: 9999999, night: 100, seed: 4294967295 }, true); dripula.endReplay()`);
     for (const screen of await page.evaluate(SCREENS())) {
       await page.evaluate(`document.body.dataset.screen = "${screen}"`);
       assert.deepEqual(await page.evaluate(OVERFLOWS), [], screen);
@@ -125,4 +125,40 @@ test("clearing a campaign night unlocks the next one", async () => {
   await page.goto(`${origin}/?reload2`);
   assert.equal(await enabled(), 1);
   await page.evaluate("localStorage.clear()");
+});
+
+test("game over plays the trail back, then offers a signed 1200 x 675 image", async () => {
+  const page = await browser.newPage(390, 844, { mobile: true });
+  await page.goto(`${origin}/?seed=5`);
+  await page.evaluate(`document.getElementById("play-daily").click()`);
+  await page.evaluate("for (let i = 0; i < 100000 && dripula.game.view().phase !== 4; i++) dripula.step(i % 40 === 0 ? 1 + (i / 40) % 4 : 0)");
+  assert.equal(await page.evaluate("document.body.dataset.screen"), "replay");
+  await page.waitFor(`document.body.dataset.screen === "over"`, 13000);
+  assert.deepEqual(await page.evaluate("dripula.replayGame.view()"), await page.evaluate("dripula.game.view()"));
+  assert.deepEqual(await page.evaluate("[dripula.card().width, dripula.card().height]"), [1200, 675]);
+  assert.deepEqual(page.errors, []);
+});
+
+test("sharing sends the picture and the text when the device can", async () => {
+  const page = await browser.newPage(390, 844, { mobile: true });
+  await page.goto(`${origin}/?seed=5&lang=pt-BR`);
+  await page.evaluate(`
+    navigator.canShare = () => true;
+    navigator.share = async (data) => { window.shared = data; };
+    dripula.finish({ ...dripula.game.view(), score: 1234 }, false);
+    dripula.endReplay();
+    document.getElementById("share").click();
+  `);
+  await page.waitFor("window.shared");
+  assert.equal(await page.evaluate("shared.files[0].type"), "image/png");
+  const text = await page.evaluate("shared.text");
+  assert.match(text, /1\.234 pontos/);
+  assert.match(text, /\?seed=5&lang=pt-BR\npor @felipebossolani$/);
+});
+
+test("reduced motion skips the replay", async () => {
+  const page = await browser.newPage(390, 844, { reducedMotion: true });
+  await page.goto(`${origin}/`);
+  await page.evaluate("dripula.finish(dripula.game.view(), false)");
+  assert.equal(await page.evaluate("document.body.dataset.screen"), "over");
 });

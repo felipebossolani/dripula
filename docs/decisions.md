@@ -19,3 +19,8 @@ Choices made without asking, all easy to undo.
 | 3 | `?seed=` accepts any text; words are hashed to a number | A link never breaks |
 | 3 | Shared campaign results have no `?seed=` | That link opens a daily-style castle, which would be a different maze |
 | 3 | Preview tags assume `https://felipebossolani.github.io/dripula/` | They need a full address; change it in `web/index.html` if the game lives elsewhere |
+| 4 | The image shows the trail of the last night only | Each night is a different maze, so the trails cannot be laid over each other |
+| 4 | Campaign images show the night's name instead of a seed | The seed would not open that castle |
+| 4 | With reduced motion the replay is skipped; the button still plays it | The final picture is what matters |
+| 4 | Danger is a heartbeat that speeds up; the Sniffer also shows a "!" when it is on a trail | The game stays fair with the sound off |
+| 4 | `web/og.png` is committed | Previews need a file, and `tools/og-image.mjs` can redraw it |

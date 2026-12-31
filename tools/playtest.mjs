@@ -1,6 +1,6 @@
 // Plays in headless Chrome and leaves screenshots in tests/out/. A bot presses real keys; to
 // reach rare moments quickly, the same bot also fast-forwards the simulation inside the page.
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { openBrowser, sleep } from "../tests/browser.mjs";
 import { botInput } from "./bot.mjs";
@@ -12,17 +12,13 @@ const KEYS = ["", "ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"];
 const SIZES = [[1280, 720, false], [390, 844, true]];
 const LANGUAGE = process.argv[2] ?? "en";
 
-mkdirSync(OUT, { recursive: true });
-const server = await serve(0);
-const origin = `http://localhost:${server.address().port}`;
-
 const STATE = `(() => {
   const view = dripula.game.view();
   const { tiles, drops } = dripula.game.board();
   return { view, tiles: [...tiles], drops: [...drops] };
 })()`;
 
-async function installBot(page) {
+export async function installBot(page, origin) {
   const source = JSON.stringify(BOT.replace("../web/js/engine.js", `${origin}/js/engine.js`));
   await page.evaluate(`(async () => {
     const { botInput } = await import(URL.createObjectURL(new Blob([${source}], { type: "text/javascript" })));
@@ -50,7 +46,7 @@ async function playWithKeys(page, seconds) {
   }
 }
 
-async function play([width, height, mobile]) {
+async function play(origin, [width, height, mobile]) {
   // One browser each: Chrome stops animating pages in the background.
   const browser = await openBrowser();
   const page = await browser.newPage(width, height, { mobile });
@@ -61,7 +57,7 @@ async function play([width, height, mobile]) {
   const reached = {};
   const forward = async (name, until) => { reached[name] = await page.evaluate(`forward(${until})`); };
   await page.goto(`${origin}/?lang=${LANGUAGE}`);
-  await installBot(page);
+  await installBot(page, origin);
   await shot("title");
   for (const name of ["campaign", "help", "about"]) {
     await page.evaluate(`document.querySelector('#screen-title [data-go="${name}"]').click()`);
@@ -81,12 +77,21 @@ async function play([width, height, mobile]) {
   await forward("hungry", "(v) => v.hunger > 700 && v.moon === 0 && v.phase === 1");
   await shot("hungry");
   await forward("over", "(v) => v.phase === 4");
-  await page.waitFor(`document.body.dataset.screen === "over"`, 5000).catch(() => {});
+  await sleep(1500);
+  await shot("replay");
+  await page.waitFor(`document.body.dataset.screen === "over"`, 13000);
   await shot("over");
+  const png = await page.evaluate(`dripula.card().toDataURL("image/png")`);
+  writeFileSync(`${OUT}card-${width}.png`, Buffer.from(png.split(",")[1], "base64"));
   console.log(width, "reached", JSON.stringify(reached), "errors", page.errors);
   await browser.close();
 }
 
-await Promise.all(SIZES.map(play));
-server.close();
-server.closeAllConnections();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  mkdirSync(OUT, { recursive: true });
+  const server = await serve(0);
+  const origin = `http://localhost:${server.address().port}`;
+  await Promise.all(SIZES.map((size) => play(origin, size)));
+  server.close();
+  server.closeAllConnections();
+}

@@ -1,4 +1,4 @@
-import { COLS, GHOST, GHOST_NAMES, ROWS, TILE, UNIT } from "./engine.js";
+import { COLS, GHOST, GHOST_NAMES, PHASE, ROWS, TILE, UNIT } from "./engine.js";
 import { createSprites } from "./sprites.js";
 
 // The board is drawn at three screen pixels per art pixel and scaled down by CSS.
@@ -17,6 +17,9 @@ const STONES = [
 ];
 const MOON_WARNING = 120;
 const STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+// A repeatable spread of decorations: the same castle always looks the same.
+const scatter = (x, y) => (Math.imul(x * 73 + y * 151 + 7, 2654435761) >>> 0) % 100;
 
 export function createRenderer(canvas) {
   canvas.width = COLS * SIZE;
@@ -63,8 +66,25 @@ export function createRenderer(canvas) {
         if (!isWall(x, y + 1)) w.fillRect(px, py + SIZE - 3, SIZE, 3);
         if (!isWall(x - 1, y)) w.fillRect(px, py, 3, SIZE);
         if (!isWall(x + 1, y)) w.fillRect(px + SIZE - 3, py, 3, SIZE);
+        const mirrored = Math.min(x, COLS - 1 - x);
+        if (isWall(x, y - 1) && isWall(x, y + 1) && scatter(mirrored, y) < 12) drawCandle(w, px, py, stone.dark);
       }
     }
+  }
+
+  // A candle in a niche.
+  function drawCandle(w, px, py, dark) {
+    const x = px + SIZE / 2;
+    w.fillStyle = dark;
+    w.fillRect(x - 9, py + 9, 18, 33);
+    w.fillStyle = "rgb(255 200 110 / 14%)";
+    w.fillRect(x - 15, py + 6, 30, 27);
+    w.fillStyle = "#d8cdb4";
+    w.fillRect(x - 3, py + 24, 6, 15);
+    w.fillStyle = "#ffcf70";
+    w.fillRect(x - 3, py + 15, 6, 9);
+    w.fillStyle = "#fff3cf";
+    w.fillRect(x - 1.5, py + 18, 3, 6);
   }
 
   // More scent: wider, brighter and more solid.
@@ -178,6 +198,24 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
+  // The Sniffer has caught a scent.
+  function drawAlert([x, y]) {
+    ctx.fillStyle = FLOOR;
+    ctx.fillRect(x - 6, y - 60, 12, 30);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x - 3, y - 57, 6, 15);
+    ctx.fillRect(x - 3, y - 39, 6, 6);
+  }
+
+  // Caught: the vampire leaves as a bat.
+  function drawBat(vampire, view) {
+    const gone = view.phase === PHASE.OVER ? 1 : 1 - Math.min(view.timer / 60, 1);
+    if (gone === 1) return;
+    ctx.globalAlpha = 1 - gone * 0.8;
+    drawWalker("bat", sprites.bat, vampire, calm.matches ? 0 : -gone * SIZE * 1.5);
+    ctx.globalAlpha = 1;
+  }
+
   const centerOf = ({ tile, dir, progress }) => [
     ((tile % COLS) + (STEP[dir][0] * progress) / UNIT) * SIZE + SIZE / 2,
     (Math.floor(tile / COLS) + (STEP[dir][1] * progress) / UNIT) * SIZE + SIZE / 2,
@@ -201,14 +239,16 @@ export function createRenderer(canvas) {
   let moonLength = 1;
 
   return {
+    clearPopups() { popups = []; },
     popup(tile, text, time) {
       popups.push({ x: (tile % COLS) * SIZE + SIZE / 2, y: Math.floor(tile / COLS) * SIZE + SIZE / 2, text, until: time + 900 });
     },
-    draw(view, board, time) {
+    // `wholeTrail` paints everything the vampire bled this night instead of the living scent.
+    draw(view, board, time, { wholeTrail = false } = {}) {
       ctx.imageSmoothingEnabled = false;
       drawWalls(board.tiles, view.palette);
       ctx.drawImage(walls, 0, 0);
-      drawTrail(board.scent);
+      drawTrail(wholeTrail ? board.trail : board.scent);
       drawDrops(board.drops, time);
       const vampire = { tile: view.vampireTile, dir: view.vampireDir, progress: view.vampireProgress };
       moonLength = view.moon ? Math.max(moonLength, view.moon) : 1;
@@ -218,7 +258,10 @@ export function createRenderer(canvas) {
         const name = GHOST_NAMES[i];
         drawWalker(name, ghostImage(name, ghost, view), ghost, step);
       });
-      drawWalker("vampire", sprites.vampire, vampire, view.vampireMoving ? step : 0);
+      const sniffer = view.ghosts[0];
+      if (sniffer.tracking && !sniffer.scared && sniffer.state === GHOST.ROAMING) drawAlert(centerOf(sniffer));
+      if (view.phase === PHASE.CAUGHT || view.phase === PHASE.OVER) drawBat(vampire, view);
+      else drawWalker("vampire", sprites.vampire, vampire, view.vampireMoving ? step : 0);
       drawPopups(time);
     },
   };

@@ -8,6 +8,7 @@ Package {
     test_caps: []
     ffi: Ffi {
         symbols: [
+            "dripula_version",
             "dripula_state_size",
             "dripula_start",
             "dripula_step",

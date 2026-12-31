@@ -6,6 +6,13 @@ namespace dripula
 
 pub const GHOST_FIELDS: u32 = 6
 
+/// Bump this whenever the same inputs could play out differently. Replays from other versions
+/// are not run.
+pub const RULES_VERSION: u32 = 1
+
+@export("dripula_version")
+pub fn rules_version() -> u32 { RULES_VERSION }
+
 @export("dripula_state_size")
 pub fn state_size() -> u32 { std.mem.size_of<Game>().to_u32() }
 
@@ -57,10 +64,11 @@ pub fn view_state(g: Game, mut out: [u32]) {
 }
 
 @export("dripula_tiles")
-pub fn view_tiles(g: Game, mut tiles: [u8], mut drops: [u8], mut scent: [u8]) {
+pub fn view_tiles(g: Game, mut tiles: [u8], mut drops: [u8], mut scent: [u8], mut trail: [u8]) {
     for i in 0..TILES {
         tiles[i] = g.maze.tiles[i]
         drops[i] = g.maze.drops[i]
         scent[i] = g.scent[i]
+        trail[i] = g.trail[i]
     }
 }

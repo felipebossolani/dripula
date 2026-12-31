@@ -306,3 +306,17 @@ test "the coward backs off when close" {
     g.ghosts[COWARD].body.tile = tile_at(3, 5)
     assert g.hunt_target(COWARD) == tile_at(1, 25)
 }
+
+test "the painted trail survives time and capture, and ends with the night" {
+    let g = playing()
+    let tile = tile_at(9, 21)
+    g.vampire.tile = tile
+    g.arrive()
+    let painted = g.trail[tile]
+    assert painted > 0
+    for _ in 0..255u32 { g.fade_scent() }
+    g.regroup()
+    assert g.scent[tile] == 0 && g.trail[tile] == painted
+    g.begin_night(2)
+    assert g.trail[tile] == 0
+}

@@ -60,10 +60,13 @@
   "over.again": "Play again",
   "over.won": "You outlived the night",
   "share.button": "Share",
-  "share.copied": "Copied. Paste it anywhere.",
-  "share.failed": "Could not copy. Try again.",
+  "share.copied": "Image saved and text copied.",
+  "share.failed": "Image saved, but the text could not be copied.",
   "share.daily": "Dripula: {score} points, {nights} nights survived, seed {seed}. Can you last longer in this castle?\n{link}\nby @felipebossolani",
   "share.campaign": "Dripula campaign: {score} points, {nights} nights survived. Can you last longer?\n{link}\nby @felipebossolani",
+  "share.save": "Save image",
+  "replay.skip": "Skip",
+  "replay.watch": "Replay",
   "credits.by": "Created by Felipe Bossolani",
   "credits.x": "Felipe Bossolani on X",
   "credits.github": "Felipe Bossolani on GitHub",
@@ -73,5 +76,7 @@
   "nav.title": "Back to title",
   "a11y.board": "Castle maze seen from above",
   "a11y.language": "Language",
+  "a11y.sound": "Sound",
+  "a11y.card": "Your result: the castle painted with your whole trail",
   "error.load": "The castle gates are stuck. Reload the page to try again."
 }

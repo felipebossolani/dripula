@@ -8,7 +8,7 @@ export function shareLink(view) {
   return url.href;
 }
 
-export function shareText(view, nights) {
+export function shareText({ view, nights }) {
   const values = {
     score: formatNumber(view.score),
     nights: formatNumber(nights),
@@ -18,17 +18,32 @@ export function shareText(view, nights) {
   return t(view.mode === MODE.DAILY ? "share.daily" : "share.campaign", values);
 }
 
-// Opens the system share sheet, or copies the text. Resolves to the copy key to show, if any.
-export async function share(view, nights) {
-  const text = shareText(view, nights);
-  if (navigator.share) {
+function fileName({ view }) {
+  return view.mode === MODE.DAILY ? `dripula-${view.seed}.png` : `dripula-night-${view.night}.png`;
+}
+
+export function saveImage(result, png) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(png);
+  link.download = fileName(result);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+// The share sheet with the picture when the device has one. Otherwise the picture is downloaded
+// and the text copied. Resolves to the copy key to show, if any.
+export async function share(result, png) {
+  const text = shareText(result);
+  const files = [new File([png], fileName(result), { type: "image/png" })];
+  if (navigator.canShare?.({ files })) {
     try {
-      await navigator.share({ text });
+      await navigator.share({ files, text });
       return null;
     } catch (error) {
       if (error.name === "AbortError") return null;
     }
   }
+  saveImage(result, png);
   try {
     await navigator.clipboard.writeText(text);
     return "share.copied";

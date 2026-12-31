@@ -2,6 +2,8 @@
 
 **English** · [Português](README.pt-BR.md) · [Español](README.es.md)
 
+![A castle maze painted with a trail of blood, next to the Dripula logo](web/og.png)
+
 You are a starving vampire trapped in a castle. You eat drops of blood, but you
 also bleed, and the ghosts follow the scent.
 
@@ -55,6 +57,7 @@ blood build dripula --target wasm32-unknown-unknown --emit cdylib --release -o w
 ```sh
 sh tools/test.sh             # builds, then runs every suite
 node tools/fairness.mjs      # a bot plays night 1 of 1,000 castles and the whole campaign
+node tools/og-image.mjs      # redraws the link preview, web/og.png
 node tools/playtest.mjs      # a bot plays in headless Chrome; screenshots in tests/out/
 ```
 

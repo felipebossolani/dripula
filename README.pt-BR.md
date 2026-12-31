@@ -2,6 +2,8 @@
 
 [English](README.md) · **Português** · [Español](README.es.md)
 
+![Um labirinto de castelo pintado com um rastro de sangue, ao lado do logotipo de Dripula](web/og.png)
+
 Você é um vampiro faminto, preso em um castelo. Você come gotas de sangue, mas também sangra, e os
 fantasmas seguem o cheiro.
 

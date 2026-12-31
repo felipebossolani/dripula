@@ -22,6 +22,26 @@ const VAMPIRE_HALF = [
   "C...C...",
 ];
 
+// What the vampire turns into when caught.
+const BAT_HALF = [
+  "........",
+  "........",
+  "........",
+  "......K.",
+  "C.....KK",
+  "CC...KKK",
+  "CCC..KPK",
+  "CCCCKKKK",
+  ".CCCCKKK",
+  ".CCCCCKK",
+  "..C.CCKK",
+  "......KK",
+  ".......K",
+  "........",
+  "........",
+  "........",
+];
+
 const SNIFFER_COLORS = { T: "#6fae6a", t: "#4c8450", W: "#ffffff", E: "#10131f", N: "#cfe8c4" };
 
 // Faces right: a low hound with a long snout.
@@ -188,6 +208,7 @@ function buildSprites() {
     ambusher: ghost(mirror(AMBUSHER_HALF), AMBUSHER_COLORS),
     warden: ghost(mirror(WARDEN_HALF), WARDEN_COLORS),
     coward: ghost(mirror(COWARD_HALF), COWARD_COLORS),
+    bat: sprite(mirror(BAT_HALF), VAMPIRE_COLORS, "#d9d0ff"),
     eyes: sprite(EYES, { W: "#ffffff", E: "#10131f" }, "#0a0c14"),
   };
 }
